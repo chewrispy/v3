@@ -130,7 +130,10 @@ p{margin:0;line-height:1.6}
 .bubble b{font-family:var(--display);font-weight:400;color:var(--red);display:block;font-size:12px}
 
 /* tip toast */
-.tip{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 70px);width:min(420px,calc(100% - 32px));background:var(--green);color:var(--paper);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:20;animation:drop .3s}
+.tip-hint{display:block;margin-top:4px;font-size:11px;opacity:.7}
+.tip-bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--paper);opacity:.55;transform-origin:left;animation:tipbar linear forwards}
+@keyframes tipbar{to{transform:scaleX(0)}}
+.tip{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 70px);width:min(420px,calc(100% - 32px));background:var(--green);color:var(--paper);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:35;overflow:hidden;cursor:pointer;animation:drop .3s}
 .tip b{font-family:var(--display);font-weight:400;display:block;font-size:13px;opacity:.85}
 @keyframes drop{from{transform:translate(-50%,-12px);opacity:0}}
 
@@ -308,14 +311,26 @@ function gradeInfo(){
 }
 
 /* ---------- tips ---------- */
-let tipTimer;
+let tipTimer,tipNow=null,tipQ=[];
 const STAGE_ORDER={shop:0,jeon:1,soup:2,interlude:3,table:3,rite:4,nag:5};
 function tip(text,o={}){
   if(o.learn!==false){const key=o.key||text,stage=o.stage!=null?STAGE_ORDER[o.stage]:(STAGE_ORDER[S.screen]??0);
     if(!S.tips.some(t=>t.key===key))S.tips.push({text,key,stage})}
-  document.querySelectorAll('.tip').forEach(t=>t.remove());
-  const el=document.createElement('div');el.className='tip';el.innerHTML='<b>'+L('알아두기','Good to know')+'</b>'+text;
-  document.body.appendChild(el);clearTimeout(tipTimer);tipTimer=setTimeout(()=>el.remove(),4200);
+  /* 설명은 밀어내지 않고 순서대로 보여줘요 (밀린 건 최대 2개까지) */
+  if(tipNow&&tipNow.text===text)return;
+  tipQ=tipQ.filter(x=>x!==text);tipQ.push(text);if(tipQ.length>2)tipQ.splice(0,tipQ.length-2);
+  if(!tipNow)showTip();
+}
+function showTip(){
+  const text=tipQ.shift();if(!text){tipNow=null;return}
+  /* 글 길이에 맞춰 최소 5초, 찰싹 화면이 떠 있으면 그만큼 더 */
+  let ms=Math.max(5000,2000+text.length*(EN?40:80));
+  if(!$('slap').hidden)ms+=1300;
+  const el=document.createElement('div');el.className='tip';el.setAttribute('role','status');
+  el.innerHTML=`<b>${L('알아두기','Good to know')}</b>${text}<span class="tip-hint">${L('눌러서 닫기','Tap to close')}</span><i class="tip-bar" style="animation-duration:${ms}ms"></i>`;
+  document.body.appendChild(el);tipNow={el,text};
+  const close=()=>{if(!tipNow||tipNow.el!==el)return;clearTimeout(tipTimer);el.remove();tipNow=null;showTip()};
+  el.onclick=close;tipTimer=setTimeout(close,ms);
 }
 
 /* ---------- slap ---------- */
