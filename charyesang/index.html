@@ -224,6 +224,14 @@ p{margin:0;line-height:1.6}
 .sbar em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
 .learn{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.5}
 .grade{font-family:var(--display);font-size:30px;color:var(--red)}
+.lang-row{display:flex;gap:4px;align-self:flex-end;background:rgba(42,28,18,.08);border-radius:999px;padding:3px}
+.lang-row button{border:0;background:transparent;font-size:13px;padding:5px 12px;border-radius:999px;color:var(--ink-soft)}
+.lang-row button.on{background:var(--ink);color:var(--paper)}
+html[lang=en] .slot small{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:9px}
+html[lang=en] .terms div{grid-template-columns:96px 1fr}
+html[lang=en] .rite li{grid-template-columns:24px 84px 1fr}
+html[lang=en] .srow2{grid-template-columns:76px 1fr 64px}
+html[lang=en] h1{font-size:36px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 
@@ -231,20 +239,32 @@ p{margin:0;line-height:1.6}
 <body>
 <div id="app">
   <div class="hud" id="hud" hidden>
-    <span class="stage-chip" id="stageChip">장보기</span>
-    <div class="patience"><small>어머님 인내심</small><div class="bar"><i id="patBar" style="width:100%"></i></div></div>
-    <span class="score" id="score">0점</span>
+    <span class="stage-chip" id="stageChip"></span>
+    <div class="patience"><small id="patLabel">어머님 인내심</small><div class="bar"><i id="patBar" style="width:100%"></i></div></div>
+    <span class="score" id="score"></span>
   </div>
   <div class="sub" id="sub" hidden></div>
   <main class="stage" id="stage"></main>
   <div class="dialog" id="dialog">
     <svg class="face" id="face" viewBox="0 0 64 64" aria-hidden="true"></svg>
-    <div class="bubble" id="bubble"><b>어머님</b><span id="line"></span></div>
+    <div class="bubble" id="bubble"><b id="whoLabel">어머님</b><span id="line"></span></div>
   </div>
 </div>
-<div id="slap" hidden><div class="hand">🖐️</div><div class="pow">찰싹!</div><div class="line" id="slapLine"></div></div>
+<div id="slap" hidden><div class="hand">🖐️</div><div class="pow" id="powLabel">찰싹!</div><div class="line" id="slapLine"></div></div>
 
 <script>
+/* ---------- language ---------- */
+const LANG=(()=>{const h=(location.hash||'').slice(1);if(h==='en'||h==='ko')return h;try{const v=localStorage.getItem('charye-lang');if(v==='en'||v==='ko')return v}catch(e){}return /^ko/i.test(navigator.language||'ko')?'ko':'en'})();
+const EN=LANG==='en';
+const L=(ko,en)=>EN?en:ko;
+const won=n=>EN?'₩'+Math.round(n).toLocaleString('en-US'):Math.round(n).toLocaleString()+'원';
+const pts=n=>EN?`${n} pts`:`${n}점`;
+function setLang(l){if(l===LANG)return;try{localStorage.setItem('charye-lang',l)}catch(e){}location.hash=l;location.reload()}
+/* 한국어 원문 위에 영어를 덧입히는 도우미: id나 순서로 맞춰서 바꿔요 */
+function overlay(list,en,key='id'){if(EN)list.forEach((x,i)=>Object.assign(x,en[key==='index'?i:x[key]]||{}));return list}
+document.documentElement.lang=LANG;
+document.title=L('차례상 타이쿤','Charye Tycoon');
+
 /* ---------- state ---------- */
 const S={stageScore:{},house:{region:'seoul',fruit:'joyul'},carry:{missing:new Set(),burnt:new Set(),soup:'good',jeonBasics:[],soupMissing:[],ugly:false},reacted:new Set(),score:0,patience:100,budget:100000,basket:new Set(),tips:[],screen:'intro',timers:[]};
 const $=id=>document.getElementById(id);
@@ -262,17 +282,18 @@ function drawFace(mood){
   $('face').innerHTML=`<circle cx="32" cy="36" r="22" fill="#f1c9a0"/>${curls}<circle cx="24" cy="36" r="6" fill="none" stroke="#6d5846" stroke-width="1.5"/><circle cx="40" cy="36" r="6" fill="none" stroke="#6d5846" stroke-width="1.5"/><path d="M30 36 L34 36" stroke="#6d5846" stroke-width="1.5"/><circle cx="24" cy="36" r="1.8" fill="#2a1c12"/><circle cx="40" cy="36" r="1.8" fill="#2a1c12"/>${brows}${mouth}${angry?'<circle cx="17" cy="44" r="3.5" fill="#e98b7a" opacity=".7"/><circle cx="47" cy="44" r="3.5" fill="#e98b7a" opacity=".7"/>':''}`;
 }
 function say(text,mood='normal'){$('line').textContent=text;drawFace(mood)}
+if(EN){$('patLabel').textContent="Mother-in-law's patience";$('whoLabel').textContent='Mother-in-law';$('powLabel').textContent='SLAP!'}
 
 /* ---------- hud ---------- */
 function hud(){
-  $('score').textContent=S.score+'점';
+  $('score').textContent=pts(S.score);
   $('patBar').style.width=S.patience+'%';
   $('patBar').style.background=S.patience>60?'var(--green)':S.patience>30?'var(--gold)':'var(--red)';
 }
-const STAGES=[['shop','장보기'],['jeon','전 부치기'],['soup','탕국'],['table','차례상'],['rite','차례 지내기'],['nag','잔소리 방어전']];
+const STAGES=EN?[['shop','Shopping'],['jeon','Jeon'],['soup','Soup'],['table','Table'],['rite','The rite'],['nag','Relatives']]:[['shop','장보기'],['jeon','전 부치기'],['soup','탕국'],['table','차례상'],['rite','차례 지내기'],['nag','잔소리 방어전']];
 const GRADE={jongbu:.7,pass:.45};
 function stageMax(k){
-  if(k==='table')return S.mode==='종부'?290:S.mode==='10년차'?330:280;
+  if(k==='table')return S.modeKey==='jongbu'?290:S.modeKey==='decade'?330:280;
   return {shop:86,jeon:300,soup:83,rite:220,nag:220}[k];
 }
 function addScore(n){
@@ -293,7 +314,7 @@ function tip(text,o={}){
   if(o.learn!==false){const key=o.key||text,stage=o.stage!=null?STAGE_ORDER[o.stage]:(STAGE_ORDER[S.screen]??0);
     if(!S.tips.some(t=>t.key===key))S.tips.push({text,key,stage})}
   document.querySelectorAll('.tip').forEach(t=>t.remove());
-  const el=document.createElement('div');el.className='tip';el.innerHTML='<b>알아두기</b>'+text;
+  const el=document.createElement('div');el.className='tip';el.innerHTML='<b>'+L('알아두기','Good to know')+'</b>'+text;
   document.body.appendChild(el);clearTimeout(tipTimer);tipTimer=setTimeout(()=>el.remove(),4200);
 }
 
@@ -335,15 +356,19 @@ function go(screen){
 function intro(){
   $('stage').innerHTML=`
     <div class="card" style="display:flex;flex-direction:column;gap:14px;margin-top:8px">
-      <p class="muted">추석 전날 · 새벽 6시 · 시댁 부엌</p>
-      <h1>차례상<br>타이쿤</h1>
-      <p>올해 차례 음식은 당신 몫입니다. 장을 보고, 전을 부치고, 탕국을 끓이세요. 실수하면 어머님 손이 날아옵니다.</p>
-      <div class="list"><span>1부 음식 장만</span><span>2부 차례상 차리기</span><span>3부 차례 지내기</span><span>4부 잔소리 방어전</span></div>
-      <button class="big-btn" id="start">부엌으로 들어가기</button>
-      <div class="muted">원하는 스테이지부터 해보기</div>
-      <div class="btn-row"><button class="chip-btn" data-jump="table">2부 차례상</button><button class="chip-btn" data-jump="rite">3부 차례</button><button class="chip-btn" data-jump="nag">4부 잔소리</button></div>
+      <div class="lang-row" role="group" aria-label="Language"><button class="${EN?'':'on'}" data-lang="ko">한국어</button><button class="${EN?'on':''}" data-lang="en">English</button></div>
+      <p class="muted">${L('추석 전날 · 새벽 6시 · 시댁 부엌',"The day before Chuseok · 6 a.m. · Your in-laws' kitchen")}</p>
+      <h1>${L('차례상<br>타이쿤','Charye<br>Tycoon')}</h1>
+      ${EN?`<p>Chuseok is Korea's harvest festival. Families set out a <b>charye</b> table of food for their ancestors and bow to them together.</p>
+      <p>This year, all the cooking falls to you, the newest daughter-in-law. Shop, fry, simmer and set the table by the family rules. Slip up, and your mother-in-law's hand comes flying.</p>`
+      :`<p>올해 차례 음식은 당신 몫입니다. 장을 보고, 전을 부치고, 탕국을 끓이세요. 실수하면 어머님 손이 날아옵니다.</p>`}
+      <div class="list">${L('<span>1부 음식 장만</span><span>2부 차례상 차리기</span><span>3부 차례 지내기</span><span>4부 잔소리 방어전</span>','<span>Part 1 Cooking</span><span>Part 2 Setting the table</span><span>Part 3 The rite</span><span>Part 4 The relatives</span>')}</div>
+      <button class="big-btn" id="start">${L('부엌으로 들어가기','Enter the kitchen')}</button>
+      <div class="muted">${L('원하는 스테이지부터 해보기','Or jump to a stage')}</div>
+      <div class="btn-row"><button class="chip-btn" data-jump="table">${L('2부 차례상','Part 2 Table')}</button><button class="chip-btn" data-jump="rite">${L('3부 차례','Part 3 Rite')}</button><button class="chip-btn" data-jump="nag">${L('4부 잔소리','Part 4 Relatives')}</button></div>
     </div>`;
-  say('왔니? 앞치마부터 둘러라.');
+  say(L('왔니? 앞치마부터 둘러라.',"You're here? Apron on, first."));
+  document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
   const reset=()=>{S.score=0;S.patience=100;S.budget=110000;S.basket=new Set();S.tips=[];S.reached=-1;S.stageScore={};S.mode='';S.unlockMsg='';S.carry={missing:new Set(),burnt:new Set(),soup:'good',jeonBasics:[],soupMissing:[],ugly:false};S.mental=100;S.nagDone=false;hud()};
   $('start').onclick=()=>{reset();go('shop')};
   document.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{reset();go(b.dataset.jump)});
@@ -378,6 +403,21 @@ const ITEMS=[
   {id:'chives',name:'부추',ico:'🌱',price:2500,key:'osin',trap:['부추전 부칠 거냐! 부추는 안 된다!','마늘, 파, 부추 같은 향이 강한 채소(오신채)는 제사 음식에 쓰지 않아요.']},
   {id:'mango',name:'망고',ico:'🥭',price:10000,trap:['요즘 집들은 몰라도 우리 집은 안 된다!','요즘은 바나나나 망고를 올리는 집도 있지만, 전통 차례상은 우리 땅의 과일을 올려요.']},
 ];
+overlay(ITEMS,{
+  dongtae:{name:'Pollock fillets'},pork:{name:'Ground pork'},tofu:{name:'Tofu'},zucchini:{name:'Korean zucchini'},
+  egg:{name:'Eggs (30)'},flour:{name:'Pancake mix'},oil:{name:'Cooking oil'},radish:{name:'Radish'},beef:{name:'Beef'},
+  apple:{name:'Apples',tag:'Gold apple'},uglyApple:{name:'Ugly apples'},pear:{name:'Korean pear'},chestnut:{name:'Chestnuts'},
+  jujube:{name:'Jujubes'},persimmon:{name:'Dried persimmon'},songpyeon:{name:'Songpyeon'},
+  potato:{name:'Potatoes',waste:"We're not making potato jeon. Who'd eat it?"},
+  shrimp:{name:'Shrimp',waste:'No shrimp jeon this year. Too pricey.'},
+  peach:{name:'Peaches',trap:['Peaches?! You want to scare the ancestors away?','Peaches are said to drive away spirits, so they never go on a memorial table.']},
+  saury:{name:'Saury',trap:['No fish whose name ends in "-chi"!','Fish whose Korean names end in "-chi" (kkongchi/saury, galchi/hairtail, samchi/mackerel) were seen as lowly, so they stay off the table.']},
+  hairtail:{name:'Hairtail',trap:['Pricey hairtail?! For the rite, of all things!','Fish whose Korean names end in "-chi" (kkongchi/saury, galchi/hairtail, samchi/mackerel) were seen as lowly, so they stay off the table.']},
+  chili:{name:'Chili flakes',trap:['Chili flakes in ritual food?!','Ritual food avoids red seasoning, since red was believed to drive spirits away.']},
+  garlic:{name:'Garlic',trap:['No garlic in this food!','Pungent vegetables like garlic, scallions and chives are kept out of ritual food.']},
+  chives:{name:'Chives',trap:['Chive pancakes? Absolutely not!','Pungent vegetables like garlic, scallions and chives are kept out of ritual food.']},
+  mango:{name:'Mango',trap:['Other families, maybe. Not this one!','Some families now offer bananas or mangoes, but tradition calls for fruit grown on Korean soil.']},
+});
 const DISHES=[
   {name:'동그랑땡',need:['pork','tofu','egg','flour','oil'],how:'동그랑땡: 돼지 다짐육에 으깬 두부를 섞어 빚고, 부침가루와 계란물을 입혀 기름에 부쳐요.'},
   {name:'동태전',need:['dongtae','egg','flour','oil'],how:'동태전: 동태포에 부침가루와 계란물을 입혀 부쳐요.'},
@@ -387,9 +427,18 @@ const DISHES=[
   {name:'과일 다섯 가지',need:['jujube','chestnut','pear','persimmon',['apple','uglyApple']],how:'과일: 대추, 밤, 배, 곶감(조율이시)에 붉은 사과를 더해요.'},
   {name:'송편',need:['songpyeon'],how:'추석 차례상엔 밥 대신 송편을, 설 차례상엔 떡국을 올려요.'},
 ];
+overlay(DISHES,[
+  {name:'Meat patties',how:'Donggeurang-ttaeng (meat patties): ground pork mixed with mashed tofu, shaped, dusted with pancake mix, dipped in egg and fried.'},
+  {name:'Pollock jeon',how:'Pollock jeon: pollock fillets dusted with pancake mix, dipped in egg and fried.'},
+  {name:'Zucchini jeon',how:'Zucchini jeon: round slices of zucchini dusted with pancake mix, dipped in egg and fried.'},
+  {name:'Tangguk soup',how:'Tangguk: radish, beef and tofu simmered into a clear soup, seasoned with soup soy sauce.'},
+  {name:'Beef skewers',how:'Sanjeok: long strips of seasoned beef threaded on skewers and grilled.'},
+  {name:'Five fruits',how:'Fruit: jujubes, chestnuts, pears and dried persimmons (jo-yul-i-si), plus a red apple.'},
+  {name:'Songpyeon',how:'On the Chuseok table, songpyeon (half-moon rice cakes) takes the place of rice. At Lunar New Year it is tteokguk.'},
+],'index');
 const SHOP_TIME=50;
 function shop(){
-  $('stageChip').textContent='1 장보기';
+  $('stageChip').textContent=L('1 장보기','1 Shopping');
   const grid=[...ITEMS].sort(()=>Math.random()-.5);
   const paid={};
   let time=SHOP_TIME,infl=1,appleSpike=1,spikeAt=12+Math.random()*14,done=false,news='';
@@ -397,13 +446,13 @@ function shop(){
   const has=id=>id in paid;
   const dishOk=d=>d.need.every(n=>Array.isArray(n)?n.some(has):has(n));
   const render=()=>{
-    $('sub').innerHTML=`<span>남은 돈 ${S.budget.toLocaleString()}원</span><span class="${time<15?'fire':''}">${Math.max(0,Math.ceil(time))}초 · 물가 +${Math.round((infl-1)*100)}%</span>`;
+    $('sub').innerHTML=`<span>${L('남은 돈','Wallet')} ${won(S.budget)}</span><span class="${time<15?'fire':''}">${Math.max(0,Math.ceil(time))}${L('초 · 물가','s · prices')} +${Math.round((infl-1)*100)}%</span>`;
     $('stage').innerHTML=`
-      <div class="card"><div class="muted" style="margin-bottom:8px">어머님 쪽지 · 재료는 네가 알아서</div>
+      <div class="card"><div class="muted" style="margin-bottom:8px">${L('어머님 쪽지 · 재료는 네가 알아서',"Mother-in-law's list · work out the ingredients yourself")}</div>
         <div class="list">${DISHES.map(d=>`<span>${d.name}</span>`).join('')}</div></div>
       ${news?`<div class="ticker">${news}</div>`:''}
-      <div class="shop-grid">${grid.map(i=>`<button class="item ${has(i.id)?'on':''}" data-id="${i.id}">${i.tag?`<span class="tag">${i.id==='apple'&&appleSpike>1?'폭등!':i.tag}</span>`:''}<span class="ico">${i.ico}</span>${i.name}<span class="pr">${(has(i.id)?paid[i.id]:price(i)).toLocaleString()}원</span></button>`).join('')}</div>
-      <button class="big-btn" id="checkout">계산하고 집에 가기</button>`;
+      <div class="shop-grid">${grid.map(i=>`<button class="item ${has(i.id)?'on':''}" data-id="${i.id}">${i.tag?`<span class="tag">${i.id==='apple'&&appleSpike>1?L('폭등!','Soaring!'):i.tag}</span>`:''}<span class="ico">${i.ico}</span>${i.name}<span class="pr">${won(has(i.id)?paid[i.id]:price(i))}</span></button>`).join('')}</div>
+      <button class="big-btn" id="checkout">${L('계산하고 집에 가기','Pay and head home')}</button>`;
     document.querySelectorAll('.item').forEach(b=>b.onclick=()=>pick(b.dataset.id));
     $('checkout').onclick=checkout;
   };
@@ -412,13 +461,13 @@ function shop(){
     const it=ITEMS.find(i=>i.id===id);
     if(has(id)){S.budget+=paid[id];delete paid[id];render();return}
     const p=price(it);
-    if(p>S.budget){say('돈이 모자라잖니. 쓸데없는 걸 사니까 그렇지.','angry');return}
+    if(p>S.budget){say(L('돈이 모자라잖니. 쓸데없는 걸 사니까 그렇지.',"Out of money? That's what you get for buying junk."),'angry');return}
     if(it.trap){S.budget-=p;slap(it.trap[0],12);tip(it.trap[1],{key:it.key});addScore(-10);render();return}
     paid[id]=p;S.budget-=p;
     if(it.waste){say(it.waste,'angry');addScore(-3)}
-    else if(id==='uglyApple'){say('조상님 상에 못난이를 올리게? …돈이 없으면 할 수 없지.');if(has('apple')){S.budget+=paid.apple;delete paid.apple}}
-    else if(id==='apple'){say(appleSpike>1?'그 값을 주고 샀니? 손이 크구나.':'사과는 좋은 걸로 올려야지.','happy');if(has('uglyApple')){S.budget+=paid.uglyApple;delete paid.uglyApple}}
-    else say(['그래, 그거.','싱싱한 걸로 골라라.','그거 말고 옆에 거… 아니다, 됐다.','빨리빨리 담아라, 값 오른다.'][Math.floor(Math.random()*4)]);
+    else if(id==='uglyApple'){say(L('조상님 상에 못난이를 올리게? …돈이 없으면 할 수 없지.',"Ugly apples for the ancestors? …Well, if money's tight."));if(has('apple')){S.budget+=paid.apple;delete paid.apple}}
+    else if(id==='apple'){say(appleSpike>1?L('그 값을 주고 샀니? 손이 크구나.','You paid THAT much? Big spender.'):L('사과는 좋은 걸로 올려야지.','Apples for the ancestors should be the good ones.'),'happy');if(has('uglyApple')){S.budget+=paid.uglyApple;delete paid.uglyApple}}
+    else say(L(['그래, 그거.','싱싱한 걸로 골라라.','그거 말고 옆에 거… 아니다, 됐다.','빨리빨리 담아라, 값 오른다.'],['Yes, that one.','Pick the fresh ones.','Not that one, the one next to… never mind.','Hurry up, prices are rising.'])[Math.floor(Math.random()*4)]);
     render();
   };
   const checkout=()=>{
@@ -434,27 +483,27 @@ function shop(){
     bad.forEach(d=>tip(d.how,{key:'dish-'+d.name}));
     const okN=DISHES.length-bad.length;
     addScore(okN*8+(bad.length?0:20+Math.floor(S.budget/1000)));
-    $('sub').innerHTML=`<span>남은 돈 ${S.budget.toLocaleString()}원</span><span>요리 ${okN}/${DISHES.length}</span>`;
+    $('sub').innerHTML=`<span>${L('남은 돈','Wallet')} ${won(S.budget)}</span><span>${L('요리','Dishes')} ${okN}/${DISHES.length}</span>`;
     $('stage').innerHTML=`
       <div class="card" style="display:flex;flex-direction:column;gap:10px">
-        <h2>어머님의 장바구니 검사</h2>
+        <h2>${L('어머님의 장바구니 검사','Mother-in-law checks your bags')}</h2>
         ${DISHES.map(d=>{const ok=dishOk(d);return`<div class="dish ${ok?'ok':'no'}"><b>${ok?'✓':'✗'} ${d.name}</b>${ok?'':`<p>${d.how}</p>`}</div>`}).join('')}
-        ${wasted.length?`<p class="muted">쓸데없이 산 것: ${wasted.map(i=>i.name).join(', ')}</p>`:''}
-        ${S.carry.ugly?'<p class="muted">못난이 사과는 차례상에서 한 소리 들을 거예요.</p>':''}
-        <button class="big-btn" id="toJeon">집에 가서 전 부치기</button>
+        ${wasted.length?`<p class="muted">${L('쓸데없이 산 것','Money wasted on')}: ${wasted.map(i=>i.name).join(', ')}</p>`:''}
+        ${S.carry.ugly?`<p class="muted">${L('못난이 사과는 차례상에서 한 소리 들을 거예요.','Expect a comment about those ugly apples at the table.')}</p>`:''}
+        <button class="big-btn" id="toJeon">${L('집에 가서 전 부치기','Head home and fry jeon')}</button>
       </div>`;
-    if(bad.length)slap(`${bad[0].name}${bad.length>1?` 말고도 ${bad.length-1}개`:''} 재료가 빠졌다! 뭘 보고 장을 본 거니!`,Math.min(20,6*bad.length));
-    else say(`잔돈 ${S.budget.toLocaleString()}원. 제법이구나.`,'happy');
+    if(bad.length)slap(EN?`You're missing ingredients for ${bad[0].name}${bad.length>1?` and ${bad.length-1} more`:''}! Did you even read the list?!`:`${bad[0].name}${bad.length>1?` 말고도 ${bad.length-1}개`:''} 재료가 빠졌다! 뭘 보고 장을 본 거니!`,Math.min(20,6*bad.length));
+    else say(EN?`${won(S.budget)} left over. Not bad.`:`잔돈 ${won(S.budget)}. 제법이구나.`,'happy');
     $('toJeon').onclick=()=>go('jeon');
   };
   S.timers.push(setInterval(()=>{
     if(done)return;time-=1;
-    if(time%10===0&&time>0){infl+=.08;news=`📈 추석 전날 시장이 붐빈다! 물가 +${Math.round((infl-1)*100)}%`}
-    if(appleSpike===1&&SHOP_TIME-time>=spikeAt){appleSpike=1.5;news='🍎 속보: 사과값 폭등! 한 봉지 금값… 못난이 사과는 그대로';tip('기후변화로 사과 수확이 줄면서 명절마다 사과값이 뉴스에 나와요. 요즘은 못난이 과일이나 대체 과일로 차례상을 차리는 집도 많아요.',{key:'gold-apple'})}
-    if(time<=0){say('언제 오니! 전 부칠 시간 없다!','angry');checkout();return}
+    if(time%10===0&&time>0){infl+=.08;news=EN?`📈 The market is packed the day before Chuseok! Prices +${Math.round((infl-1)*100)}%`:`📈 추석 전날 시장이 붐빈다! 물가 +${Math.round((infl-1)*100)}%`}
+    if(appleSpike===1&&SHOP_TIME-time>=spikeAt){appleSpike=1.5;news=L('🍎 속보: 사과값 폭등! 한 봉지 금값… 못난이 사과는 그대로','🍎 Breaking: apple prices soar! Ugly apples stay cheap');tip(L('기후변화로 사과 수확이 줄면서 명절마다 사과값이 뉴스에 나와요. 요즘은 못난이 과일이나 대체 과일로 차례상을 차리는 집도 많아요.','Climate change has shrunk Korean apple harvests, so apple prices make the news every holiday. Many families now use "ugly" fruit or substitutes.'),{key:'gold-apple'})}
+    if(time<=0){say(L('언제 오니! 전 부칠 시간 없다!',"Where are you?! There's no time left to fry!"),'angry');checkout();return}
     if(!ptrDown)render();
   },1000));
-  say('쪽지 보고 알아서 사 와라. 늦을수록 값 오른다.');
+  say(L('쪽지 보고 알아서 사 와라. 늦을수록 값 오른다.','Buy what the list needs. The longer you dawdle, the pricier it gets.'));
   render();
 }
 
@@ -468,25 +517,31 @@ const JEON={
   ttaeng:{name:'동그랑땡',rate:.95,lo:4.3,hi:5.4,burn:6.7,cls:'',target:4.85,
     early:'속까지 익혀라! 돼지고기다!',how:'동그랑땡은 두툼해서 속까지 익도록 진한 갈색이 될 때까지 기다려요.'},
 };
+overlay(Object.values(JEON),[
+  {name:'Zucchini jeon',short:'Zucchini',early:'Still raw!',how:'Take zucchini jeon off while it is pale yellow, before it browns. Leave it too long and it turns mushy.'},
+  {name:'Pollock jeon',short:'Pollock',early:'It fell apart! You poked it before it set!',how:'Pollock is a delicate white fish. Leave it alone until golden, then flip it exactly once.'},
+  {name:'Meat patty',short:'Patty',early:"Cook it through! It's pork!",how:'Meat patties are thick, so wait for a deep brown to be sure the middle is cooked.'},
+],'index');
 const STOPS=[[0,[243,232,196]],[2.2,[240,222,150]],[3.1,[234,196,98]],[4.2,[214,150,52]],[5.4,[160,94,32]],[6.7,[50,28,12]]];
 function jeonColor(t){
   for(let i=1;i<STOPS.length;i++){if(t<=STOPS[i][0]){const [a,ca]=STOPS[i-1],[b,cb]=STOPS[i],k=(t-a)/(b-a);return`rgb(${ca.map((c,j)=>Math.round(c+(cb[j]-c)*k)).join(',')})`}}
   return'rgb(40,22,10)';
 }
 let raf;
-const GRUMBLES=['남편: (소파에서) 뭐 도와줄 거 있어? …없지?','작은아버지: 요즘은 전도 사다 쓴다던데~','남편: 엄마, 나 동그랑땡 하나만 먹어봐도 돼?','큰집 사촌: 언니, 애는 언제 가져?','남편: 우리 집 원래 음식을 이렇게 많이 했었나?','시누이: 난 설거지 담당! (아직 안 옴)','작은아버지: 기름 냄새 좋다~ (TV 볼륨 올림)'];
+const GRUMBLES=EN?['Husband: (from the sofa) Need any help? …No? Okay.','Uncle: These days people just buy their jeon, you know~','Husband: Mom, can I try just one patty?','Cousin: So, when are you two having a baby?','Husband: Did we always make this much food?',"Sister-in-law: I'm on dish duty! (still hasn't arrived)",'Uncle: Smells great~ (turns up the TV)']
+  :['남편: (소파에서) 뭐 도와줄 거 있어? …없지?','작은아버지: 요즘은 전도 사다 쓴다던데~','남편: 엄마, 나 동그랑땡 하나만 먹어봐도 돼?','큰집 사촌: 언니, 애는 언제 가져?','남편: 우리 집 원래 음식을 이렇게 많이 했었나?','시누이: 난 설거지 담당! (아직 안 옴)','작은아버지: 기름 냄새 좋다~ (TV 볼륨 올림)'];
 function jeon(){
-  $('stageChip').textContent='2 전 부치기';
-  $('sub').innerHTML='<span>굽기 견본을 외우세요</span><span></span>';
+  $('stageChip').textContent=L('2 전 부치기','2 Jeon');
+  $('sub').innerHTML=`<span>${L('굽기 견본을 외우세요','Memorize the colors')}</span><span></span>`;
   $('stage').innerHTML=`
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
-      <h2>전마다 알맞은 색이 달라요</h2>
-      <p class="muted">부치는 동안엔 "뒤집어!" 알림이 없어요. 색만 보고 판단하세요.</p>
+      <h2>${L('전마다 알맞은 색이 달라요','Each jeon has its own perfect color')}</h2>
+      ${EN?'<p class="muted">Jeon are Korean pan-fried bites. While frying, nobody will tell you when to flip. Judge by color alone.</p>':'<p class="muted">부치는 동안엔 "뒤집어!" 알림이 없어요. 색만 보고 판단하세요.</p>'}
       ${Object.values(JEON).map(j=>`<div style="display:flex;gap:12px;align-items:center"><span class="swatch ${j.cls}" style="background:${jeonColor(j.target)}"></span><div style="min-width:0"><b style="font-family:var(--display);font-weight:400;font-size:17px">${j.name}</b><p style="font-size:13px">${j.how}</p></div></div>`).join('')}
-      <p class="muted">불 조절은 어머님이 하십니다. 가끔 말없이 불을 올리세요.</p>
-      <button class="big-btn" id="go">외웠어요, 불 켜기</button>
+      <p class="muted">${L('불 조절은 어머님이 하십니다. 가끔 말없이 불을 올리세요.','Mother-in-law controls the stove. Now and then she turns up the heat without a word.')}</p>
+      <button class="big-btn" id="go">${L('외웠어요, 불 켜기','Got it. Light the stove')}</button>
     </div>`;
-  say('색 잘 봐 둬라. 부치면서 알려주는 사람 없다.');
+  say(L('색 잘 봐 둬라. 부치면서 알려주는 사람 없다.',"Study those colors. Nobody's going to tell you when."));
   $('go').onclick=runJeon;
 }
 function runJeon(){
@@ -496,22 +551,22 @@ function runJeon(){
   $('stage').innerHTML=`
     <div class="card" style="display:flex;flex-direction:column;gap:6px">
       <p class="queue" id="q"></p>
-      <p class="muted">빈 팬을 누르면 반죽이 올라가요. 알맞은 색일 때 눌러서 뒤집고, 뒷면도 알맞으면 눌러서 건져요.</p>
+      <p class="muted">${L('빈 팬을 누르면 반죽이 올라가요. 알맞은 색일 때 눌러서 뒤집고, 뒷면도 알맞으면 눌러서 건져요.','Tap an empty pan to add batter. Tap at the right color to flip, then tap again when side 2 is done to lift it out.')}</p>
     </div>
-    <div class="pans" style="margin-bottom:30px">${pans.map((_,i)=>`<button class="pan" data-i="${i}" aria-label="팬 ${i+1}"></button>`).join('')}</div>
-    <div class="card"><div class="muted" style="margin-bottom:6px">채반</div><div class="plate-row" id="plate"></div></div>
-    <div class="ticker" id="ticker">남편: (소파에서) 추석 특선영화 뭐 하지?</div>`;
+    <div class="pans" style="margin-bottom:30px">${pans.map((_,i)=>`<button class="pan" data-i="${i}" aria-label="${L('팬','Pan')} ${i+1}"></button>`).join('')}</div>
+    <div class="card"><div class="muted" style="margin-bottom:6px">${L('채반','Draining rack')}</div><div class="plate-row" id="plate"></div></div>
+    <div class="ticker" id="ticker">${L('남편: (소파에서) 추석 특선영화 뭐 하지?',"Husband: (from the sofa) What's the holiday movie on TV?")}</div>`;
   const panEls=[...document.querySelectorAll('.pan')];
   const drawPans=()=>{
     panEls.forEach((el,i)=>{
       const p=pans[i];
-      if(!p){el.classList.remove('smoke');el.innerHTML=queue.length?'<span class="empty">+ 올리기</span>':'';return}
+      if(!p){el.classList.remove('smoke');el.innerHTML=queue.length?`<span class="empty">${L('+ 올리기','+ add')}</span>`:'';return}
       const J=JEON[p.type];
       el.classList.toggle('smoke',p.t>J.hi+.5);
-      el.innerHTML=`<span class="jeon ${J.cls}" style="background:${jeonColor(p.t)}"></span><span class="lbl">${J.name} · ${p.side?'뒷면':'앞면'}</span>`;
+      el.innerHTML=`<span class="jeon ${J.cls}" style="background:${jeonColor(p.t)}"></span><span class="lbl">${EN?`${J.short} · side ${p.side?2:1}`:`${J.name} · ${p.side?'뒷면':'앞면'}`}</span>`;
     });
-    $('q').textContent=`남은 반죽 ${queue.length}장 · 건진 전 ${plated.filter(x=>x).length}/${total}`;
-    $('sub').innerHTML=`<span>남은 시간 ${Math.max(0,Math.ceil(time))}초</span><span class="${heat>1?'fire':''}">${heat>1?'🔥 센불!':'불 세기 보통'}</span>`;
+    $('q').textContent=EN?`Batter left: ${queue.length} · Good jeon: ${plated.filter(x=>x).length}/${total}`:`남은 반죽 ${queue.length}장 · 건진 전 ${plated.filter(x=>x).length}/${total}`;
+    $('sub').innerHTML=`<span>${L('남은 시간','Time')} ${Math.max(0,Math.ceil(time))}${L('초','s')}</span><span class="${heat>1?'fire':''}">${heat>1?L('🔥 센불!','🔥 High heat!'):L('불 세기 보통','Heat: medium')}</span>`;
     $('plate').innerHTML=plated.map(g=>`<i class="${g?'':'b'}"></i>`).join('');
   };
   panEls.forEach(el=>el.onclick=()=>{
@@ -525,10 +580,10 @@ function runJeon(){
       drawPans();return;
     }
     const over=p.t>J.hi;
-    if(p.side===0){p.side=1;p.t=0;p.over=over;addScore(over?4:10);if(over)say('좀 탔다… 아래로 깔아라.')}
+    if(p.side===0){p.side=1;p.t=0;p.over=over;addScore(over?4:10);if(over)say(L('좀 탔다… 아래로 깔아라.','A bit burnt… hide that one at the bottom.'))}
     else{const good=!over&&!p.over;stats[p.type][good?0:1]++;plated.push(good);addScore(good?15:5);pans[i]=null;
-      if(good&&plated.filter(x=>x).length===4)tip('전은 차례상 둘째 줄에 올려요. 어동육서: 생선전은 동쪽, 고기전은 서쪽!',{stage:'table'});
-      say(good?['그렇지.','색 곱다.','이건 네 시아버지 드려라.'][Math.floor(Math.random()*3)]:(p.type==='hobak'?'호박이 흐물흐물하다.':'이건 네가 먹어라.'),good?'happy':'normal');}
+      if(good&&plated.filter(x=>x).length===4)tip(L('전은 차례상 둘째 줄에 올려요. 어동육서: 생선전은 동쪽, 고기전은 서쪽!','Jeon go on row 2 of the table. Eodong-yukseo: fish jeon east, meat jeon west!'),{stage:'table'});
+      say(good?L(['그렇지.','색 곱다.','이건 네 시아버지 드려라.'],["That's it.",'Lovely color.','Save that one for your father-in-law.'])[Math.floor(Math.random()*3)]:(p.type==='hobak'?L('호박이 흐물흐물하다.',"The zucchini's gone mushy."):L('이건 네가 먹어라.','You can eat that one yourself.')),good?'happy':'normal');}
     drawPans();
   });
   let tick=0;
@@ -537,24 +592,24 @@ function runJeon(){
     done=true;cancelAnimationFrame(raf);
     Object.keys(stats).forEach(k=>{const[g,b]=stats[k];if(g+b===0)S.carry.missing.add(k);else if(b>g)S.carry.burnt.add(k)});
     const left=queue.length+pans.filter(Boolean).length;
-    if(left){addScore(-8*left);slap(`반죽이 ${left}장이나 남았다! 손이 그렇게 느려서야!`,10)}
-    else say('수고했다. 탕국 끓여라, 쉬지 말고.','happy');
+    if(left){addScore(-8*left);slap(EN?`${left} pieces of batter left! So slow!`:`반죽이 ${left}장이나 남았다! 손이 그렇게 느려서야!`,10)}
+    else say(L('수고했다. 탕국 끓여라, 쉬지 말고.','Good work. Now the soup, no breaks.'),'happy');
     S.timers.push(setTimeout(()=>go('soup'),left?1500:1000));
   };
   const loop=now=>{
     const dt=Math.min(.1,(now-last)/1000);last=now;time-=dt;
     nextHeat-=dt;
-    if(heat===1&&nextHeat<=0){heat=1.6;heatLeft=5;$('ticker').textContent='🔥 어머님이 말없이 불을 올리셨다!'}
-    if(heat>1){heatLeft-=dt;if(heatLeft<=0){heat=1;nextHeat=12+Math.random()*8;$('ticker').textContent='어머님: 불 줄였다. 정신 차려라.'}}
+    if(heat===1&&nextHeat<=0){heat=1.6;heatLeft=5;$('ticker').textContent=L('🔥 어머님이 말없이 불을 올리셨다!','🔥 Mother-in-law silently turned up the heat!')}
+    if(heat>1){heatLeft-=dt;if(heatLeft<=0){heat=1;nextHeat=12+Math.random()*8;$('ticker').textContent=L('어머님: 불 줄였다. 정신 차려라.','Mother-in-law: Turned it down. Focus.')}}
     pans.forEach((p,i)=>{if(!p)return;const J=JEON[p.type];p.t+=dt*J.rate*heat;
-      if(p.t>J.burn){stats[p.type][1]++;pans[i]=null;plated.push(false);addScore(-12);slap('집을 다 태워먹을 일 있냐!',15);tip('전은 중약불에서 부쳐요. 센불이면 겉만 타고 속은 안 익어요.')}});
+      if(p.t>J.burn){stats[p.type][1]++;pans[i]=null;plated.push(false);addScore(-12);slap(L('집을 다 태워먹을 일 있냐!','Are you trying to burn the house down?!'),15);tip(L('전은 중약불에서 부쳐요. 센불이면 겉만 타고 속은 안 익어요.','Fry jeon over medium-low heat. High heat burns the outside and leaves the middle raw.'))}});
     drawPans();
     if(S.screen!=='jeon')return;
     if(time<=0||(!queue.length&&pans.every(p=>!p)))return finish();
     raf=requestAnimationFrame(loop);
   };
-  if(lost){const nm={egg:'계란',flour:'부침가루',oil:'식용유'};slap(`${S.carry.jeonBasics.map(x=>nm[x]).join(', ')}도 안 사 왔니! 남편 편의점 보내라!`,8);tip('전은 부침가루를 묻히고 계란물을 입혀 기름에 부쳐요. 계란, 부침가루, 식용유는 전의 기본이에요.',{key:'jeon-basics'});S.timers.push(setTimeout(()=>say(`남편 기다리느라 ${lost}초 날렸다.`,'angry'),1500))}
-  else say('열두 장이다. 타면 알지?');
+  if(lost){const nm=EN?{egg:'eggs',flour:'pancake mix',oil:'oil'}:{egg:'계란',flour:'부침가루',oil:'식용유'};const miss=S.carry.jeonBasics.map(x=>nm[x]).join(', ');slap(EN?`You didn't buy ${miss}?! Send your husband to the convenience store!`:`${miss}도 안 사 왔니! 남편 편의점 보내라!`,8);tip(L('전은 부침가루를 묻히고 계란물을 입혀 기름에 부쳐요. 계란, 부침가루, 식용유는 전의 기본이에요.','Jeon are dusted with pancake mix, dipped in egg and fried in oil. Eggs, mix and oil are the basics.'),{key:'jeon-basics'});S.timers.push(setTimeout(()=>say(EN?`${lost} seconds lost waiting for your husband.`:`남편 기다리느라 ${lost}초 날렸다.`,'angry'),1500))}
+  else say(L('열두 장이다. 타면 알지?','Twelve pieces. Burn any and you know what happens.'));
   drawPans();raf=requestAnimationFrame(loop);
 }
 
@@ -567,32 +622,37 @@ const SOUP_ING=[
   {id:'chili',name:'고춧가루',ico:'🌶️',key:'red',trap:['탕국에 고춧가루?! 육개장 끓이니!','제사 탕국은 붉은 양념 없이 맑게 끓여요.']},
   {id:'scallion',name:'대파',ico:'🌿',key:'osin',trap:['파는 넣지 말랬지!','파·마늘 같은 오신채는 제사 음식에 쓰지 않는 집이 많아요.']},
 ];
+overlay(SOUP_ING,{
+  radish:{name:'Radish'},beef:{name:'Beef'},tofu:{name:'Tofu'},kelp:{name:'Kelp'},
+  chili:{name:'Chili flakes',trap:['Chili in tangguk?! Is this spicy yukgaejang?!','Ritual tangguk is a clear soup with no red seasoning.']},
+  scallion:{name:'Scallion',trap:['I said no scallions!','Many families keep pungent vegetables like scallions and garlic out of ritual food.']},
+});
 function soup(){
-  $('stageChip').textContent='3 탕국';
+  $('stageChip').textContent=L('3 탕국','3 Soup');
   const st={ing:new Set(),salt:10,water:0,waterWarned:false,served:false};
   const LO=30,HI=48;
   const render=()=>{
-    $('sub').innerHTML=`<span>재료 ${SOUP_ING.filter(i=>i.req&&st.ing.has(i.id)).length}/3</span><span>물 ${st.water}번 부음</span>`;
+    $('sub').innerHTML=`<span>${L('재료','Ingredients')} ${SOUP_ING.filter(i=>i.req&&st.ing.has(i.id)).length}/3</span><span>${EN?`Water added ×${st.water}`:`물 ${st.water}번 부음`}</span>`;
     const broth=st.salt<LO?'#e3d6ba':st.salt<=HI?'#cfae78':'#9a6a38';
     $('stage').innerHTML=`
       <div class="card pot-wrap"><div class="pot"><div class="broth" style="background:${broth}"></div>
         ${[20,60,100,140].map((x,k)=>`<span class="bub" style="left:${x}px;animation-delay:${k*.4}s"></span>`).join('')}
         <div class="in">${[...st.ing].map(id=>SOUP_ING.find(i=>i.id===id).ico).join('')}</div></div></div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px">
-        <div class="muted">재료 넣기</div>
+        <div class="muted">${EN?'Tangguk is a clear beef-and-radish soup. Add the ingredients:':'재료 넣기'}</div>
         <div class="btn-row">${SOUP_ING.map(i=>`<button class="chip-btn ${st.ing.has(i.id)?'on':''}" data-ing="${i.id}">${i.ico} ${i.name}</button>`).join('')}</div>
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px">
-        <div class="muted">간 맞추기 · 제사 탕국은 슴슴하게</div>
+        <div class="muted">${L('간 맞추기 · 제사 탕국은 슴슴하게','Seasoning · ritual soup should be mild')}</div>
         <div><div class="meter"><span class="zone" style="left:${LO}%;width:${HI-LO}%"></span><span class="needle" style="left:calc(${Math.min(100,st.salt)}% - 2px)"></span></div>
-        <div class="meter-labels"><span>맹탕</span><span>딱 좋음</span><span>소태</span></div></div>
+        <div class="meter-labels">${L('<span>맹탕</span><span>딱 좋음</span><span>소태</span>','<span>Bland</span><span>Just right</span><span>Way too salty</span>')}</div></div>
         <div class="btn-row">
-          <button class="chip-btn" data-s="soy">국간장 한 술</button>
-          <button class="chip-btn" data-s="salt">소금 한 꼬집</button>
-          <button class="chip-btn" data-s="water">물 붓기</button>
+          <button class="chip-btn" data-s="soy">${L('국간장 한 술','Soy sauce')}</button>
+          <button class="chip-btn" data-s="salt">${L('소금 한 꼬집','Pinch of salt')}</button>
+          <button class="chip-btn" data-s="water">${L('물 붓기','Add water')}</button>
         </div>
       </div>
-      <button class="big-btn alt" id="serve">어머님께 간 보여드리기</button>`;
+      <button class="big-btn alt" id="serve">${L('어머님께 간 보여드리기','Let Mother-in-law taste it')}</button>`;
     document.querySelectorAll('[data-ing]').forEach(b=>b.onclick=()=>addIng(b.dataset.ing));
     document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>season(b.dataset.s));
     $('serve').onclick=serve;
@@ -601,32 +661,32 @@ function soup(){
     if(st.served||st.ing.has(id))return;
     const it=SOUP_ING.find(i=>i.id===id);
     if(it.trap){slap(it.trap[0],12);tip(it.trap[1],{key:it.key});addScore(-10);return}
-    if((S.carry.soupMissing||[]).includes(id)){st.ing.add(id);addScore(-3);say(`${it.name}은(는) 어제 안 사 왔지? 남편이 편의점에서 사 왔다.`,'angry');render();return}
+    if((S.carry.soupMissing||[]).includes(id)){st.ing.add(id);addScore(-3);say(EN?`You forgot the ${it.name.toLowerCase()} yesterday, didn't you? Your husband got some at the convenience store.`:`${it.name}은(는) 어제 안 사 왔지? 남편이 편의점에서 사 왔다.`,'angry');render();return}
     st.ing.add(id);addScore(it.bonus?8:5);
-    if(it.bonus){say('다시마 넣었구나. 제법이다.','happy');tip('다시마를 넣으면 간을 적게 해도 감칠맛이 나요.')}
-    else say('무는 나박나박 썰었지?');
+    if(it.bonus){say(L('다시마 넣었구나. 제법이다.','Kelp, huh. Not bad.'),'happy');tip(L('다시마를 넣으면 간을 적게 해도 감칠맛이 나요.','Kelp adds savory depth, so you need less salt.'))}
+    else say(L('무는 나박나박 썰었지?','You cut the radish into thin squares, right?'));
     render();
   };
   const season=k=>{
     if(st.served)return;
-    if(k==='soy'){st.salt+=8+Math.random()*6;say('간장은 조금씩!')}
-    if(k==='salt'){st.salt+=3+Math.random()*3;say('한 꼬집이라고 했다.')}
+    if(k==='soy'){st.salt+=8+Math.random()*6;say(L('간장은 조금씩!','Soy sauce, a little at a time!'))}
+    if(k==='salt'){st.salt+=3+Math.random()*3;say(L('한 꼬집이라고 했다.','I said a pinch.'))}
     if(k==='water'){st.salt=Math.max(0,st.salt-9);st.water++;
-      if(st.water>=4&&!st.waterWarned){st.waterWarned=true;addScore(-10);render();return slap('국이 한강이냐! 물을 얼마나 붓는 거야!',10)}
-      say('물 너무 붓지 마라, 맹탕 된다.')}
+      if(st.water>=4&&!st.waterWarned){st.waterWarned=true;addScore(-10);render();return slap(L('국이 한강이냐! 물을 얼마나 붓는 거야!','Is this soup or the Han River?! How much water are you adding?!'),10)}
+      say(L('물 너무 붓지 마라, 맹탕 된다.',"Don't add too much water, it'll go bland."))}
     render();
   };
   const serve=()=>{
     if(st.served)return;
     const miss=SOUP_ING.filter(i=>i.req&&!st.ing.has(i.id));
-    if(miss.length){addScore(-10);return slap(`${miss[0].name}도 안 넣고 무슨 탕국이냐!`,10)}
+    if(miss.length){addScore(-10);return slap(EN?`Tangguk without ${miss[0].name.toLowerCase()}?!`:`${miss[0].name}도 안 넣고 무슨 탕국이냐!`,10)}
     st.served=true;
-    if(st.salt>HI){S.carry.soup='salty';addScore(-20);slap('애미야, 국이 짜다!',18);tip('제사 탕국은 국간장으로 아주 슴슴하게 간해요. 조상님 입맛은 싱겁답니다.')}
-    else if(st.salt<LO){S.carry.soup='bland';addScore(-10);slap('이게 국이냐, 맹물이냐!',12)}
-    else{addScore(60);say('…됐다. 간 잘 봤네.','happy');tip('탕국은 차례상 셋째 줄 가운데, 고기 산적과 생선 사이에 올려요.',{stage:'table'})}
+    if(st.salt>HI){S.carry.soup='salty';addScore(-20);slap(L('애미야, 국이 짜다!',"Dear, the soup's too salty!"),18);tip(L('제사 탕국은 국간장으로 아주 슴슴하게 간해요. 조상님 입맛은 싱겁답니다.','Ritual tangguk is seasoned very lightly with soup soy sauce. The ancestors have mild palates.'))}
+    else if(st.salt<LO){S.carry.soup='bland';addScore(-10);slap(L('이게 국이냐, 맹물이냐!','Is this soup or plain water?!'),12)}
+    else{addScore(60);say(L('…됐다. 간 잘 봤네.','…It will do. Well seasoned.'),'happy');tip(L('탕국은 차례상 셋째 줄 가운데, 고기 산적과 생선 사이에 올려요.','Tangguk goes in the middle of row 3, between the beef skewers and the fish.'),{stage:'table'})}
     S.timers.push(setTimeout(()=>{if(S.screen==='soup'&&S.patience>0)go('interlude')},1600));
   };
-  say('탕국은 맑게. 고춧가루 손대면 혼난다.');
+  say(L('탕국은 맑게. 고춧가루 손대면 혼난다.','Keep the soup clear. Touch the chili flakes and you are in trouble.'));
   render();
 }
 
@@ -634,12 +694,12 @@ function soup(){
 function interlude(){
   $('stage').innerHTML=`
     <div class="card" style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
-      <p class="muted">1부 끝 · 지금까지 ${S.score}점</p>
-      <h1 style="font-size:32px">추석 당일<br>아침 7시</h1>
-      <p>큰집 대청마루. 병풍이 펼쳐지고 차례상이 놓였습니다. 어제 만든 음식을 법도대로 올리세요. 친척들이 모두 보고 있습니다.</p>${carrySummary()}
-      <button class="big-btn" id="next">상 차리러 가기</button>
+      <p class="muted">${L('1부 끝 · 지금까지','End of Part 1 · so far')} ${pts(S.score)}</p>
+      <h1 style="font-size:32px">${L('추석 당일<br>아침 7시','Chuseok morning<br>7 a.m.')}</h1>
+      <p>${L('큰집 대청마루. 병풍이 펼쳐지고 차례상이 놓였습니다. 어제 만든 음식을 법도대로 올리세요. 친척들이 모두 보고 있습니다.',"The eldest uncle's house. A folding screen stands open behind the charye table. Place yesterday's food by the family rules. Every relative is watching.")}</p>${carrySummary()}
+      <button class="big-btn" id="next">${L('상 차리러 가기','Go set the table')}</button>
     </div>`;
-  say('세수는 했니? 상 차리자.');
+  say(L('세수는 했니? 상 차리자.',"Washed your face? Let's set the table."));
   $('next').onclick=()=>go('table');
 }
 
@@ -653,6 +713,11 @@ const FOOD={
   chicken:{name:'조카가 사온 치킨',ico:'🍗',decoy:['조상님이 치킨을 드시냐!','요즘은 고인이 생전에 좋아하던 음식을 올리는 집도 늘고 있어요. 어머님은 아니지만요.']},
   kimchi:{name:'배추김치',ico:'🫙',decoy:['빨간 김치를 올리는 집이 어딨니!','김치를 올린다면 고춧가루 없는 백김치나 나박김치로 올려요.']},
 };
+if(EN){const F={cup:'Wine cup',songpyeon:'Songpyeon',sijeop:'Utensils',ttaeng:'Meat patties',hobak:'Zucchini jeon',dongtae:'Pollock jeon',sanjeok:'Beef skewers',tang:'Tangguk',jogi:'Croaker',dombaegi:'Dombaegi',hongeo:'Steamed skate',bugeo:'Dried pollock',namul:'Namul',sikhye:'Sikhye',jujube:'Jujubes',chestnut:'Chestnuts',pear:'Pear',persimmon:'Persimmon',apple:'Apple',tteokguk:'Tteokguk',chicken:"Nephew's fried chicken",kimchi:'Red kimchi'};
+  Object.entries(F).forEach(([k,v])=>FOOD[k].name=v);
+  FOOD.tteokguk.decoy=["Is it New Year's?! Chuseok gets songpyeon!","The Lunar New Year table gets tteokguk (rice-cake soup). The Chuseok table gets songpyeon."];
+  FOOD.chicken.decoy=['Do the ancestors eat fried chicken?!',"More families now offer the departed's favorite foods. Not your mother-in-law, though."];
+  FOOD.kimchi.decoy=['Who puts red kimchi on a charye table?!','If kimchi goes on the table, it is white or water kimchi, with no chili.'];}
 /* 제주(절하는 사람)가 상을 바라본 기준: 위=신위 쪽, 왼쪽=서, 오른쪽=동 */
 let ROWS=[
   {name:'1열',label:'송편·잔 줄',slots:[['cup','songpyeon','sijeop'],['cup','songpyeon','sijeop'],['cup','songpyeon','sijeop']]},
@@ -661,7 +726,15 @@ let ROWS=[
   {name:'4열',label:'포·나물 줄',slots:[['bugeo'],['namul'],['sikhye']]},
   {name:'5열',label:'과일 줄',slots:[['jujube'],['chestnut'],['pear'],['persimmon'],['apple']]},
 ];
-const RULES={
+overlay(ROWS,[{name:'Row 1',label:'Songpyeon & cups'},{name:'Row 2',label:'Jeon'},{name:'Row 3',label:'Skewers & soup'},{name:'Row 4',label:'Dried fish & namul'},{name:'Row 5',label:'Fruit'}],'index');
+const RULES=EN?{
+  row:'From the ancestor tablet outward: row 1 songpyeon & cups, row 2 jeon, row 3 skewers & soup, row 4 dried fish, namul & sikhye, row 5 fruit.',
+  eodong:'Eodong-yukseo (fish east, meat west): fish on the east (right), meat on the west (left).',
+  dudong:'Dudong-miseo (head east, tail west): the fish head points east (right), the tail west.',
+  jwapo:'Jwapo-uhye (dried left, drink right): dried pollock at the far left, sikhye (sweet rice drink) at the far right.',
+  joyul:'Jo-yul-i-si: from the left, jujube (jo), chestnut (yul), pear (i), persimmon (si).',
+  hongdong:'Hongdong-baekseo (red east, white west): red fruit on the east (right), pale fruit on the west (left).',
+}:{
   row:'차례상은 신위 쪽부터 1열 송편·잔, 2열 전, 3열 적·탕, 4열 포·나물·식혜, 5열 과일 순이에요.',
   eodong:'어동육서: 생선은 동쪽(오른쪽), 고기는 서쪽(왼쪽)에 놓아요.',
   dudong:'두동미서: 생선 머리는 동쪽(오른쪽), 꼬리는 서쪽을 향하게 놓아요.',
@@ -669,17 +742,25 @@ const RULES={
   joyul:'조율이시: 왼쪽부터 대추, 밤, 배, 감(곶감) 순서로 놓아요.',
   hongdong:'홍동백서: 붉은 과일은 동쪽(오른쪽), 흰 과일은 서쪽(왼쪽)에 놓아요.',
 };
-const GRUMBLES2=['남편: (절 순서 기다리며) 이거 언제 끝나?','작은아버지: 우리 집은 원래 사과가 왼쪽이었는데…','큰아버지: 요즘 누가 이렇게까지 해~ (하지만 지적함)','조카: 할머니 치킨 식어요!','남편: 여기 조기 머리 이쪽 아니었나? (모름)','사촌 형: 절은 두 번 반이야, 아니 두 번이야?'];
-const HUSBAND_HINTS=['남편: 글쎄… 엄마한테 물어봐.','남편: 작년에 사진 찍어둔 거 있나? …없네.','남편: 대충 예쁘게 놓으면 되지 않아?','남편: 나 그때 절만 했잖아.'];
+const GRUMBLES2=EN?['Husband: (waiting to bow) When does this end?','Uncle: In our house the apples always went on the left…','Eldest uncle: Who even does all this anymore~ (still nitpicks)','Nephew: Grandma, the chicken is getting cold!','Husband: Wasn\'t the fish head the other way? (no idea)','Cousin: Is it two and a half bows, or just two?']
+  :['남편: (절 순서 기다리며) 이거 언제 끝나?','작은아버지: 우리 집은 원래 사과가 왼쪽이었는데…','큰아버지: 요즘 누가 이렇게까지 해~ (하지만 지적함)','조카: 할머니 치킨 식어요!','남편: 여기 조기 머리 이쪽 아니었나? (모름)','사촌 형: 절은 두 번 반이야, 아니 두 번이야?'];
+const HUSBAND_HINTS=EN?['Husband: Hmm… ask Mom.','Husband: Did we take a photo last year? …Nope.','Husband: Just make it look nice?','Husband: I only did the bowing back then.']
+  :['남편: 글쎄… 엄마한테 물어봐.','남편: 작년에 사진 찍어둔 거 있나? …없네.','남편: 대충 예쁘게 놓으면 되지 않아?','남편: 나 그때 절만 했잖아.'];
 
-let ROW_TEXT=[
+let ROW_TEXT=EN?[
+  'On Chuseok, songpyeon takes the place of rice and soup. Songpyeon, wine cups and utensils fill row 1, in any order.',
+  'Eodong-yukseo: fish jeon east (right), meat jeon west (left), vegetable jeon in the middle.',
+  'Eodong-yukseo + Dudong-miseo: beef skewers west, croaker east, with its head pointing east. Tangguk in the middle.',
+  'Jwapo-uhye: dried pollock far left, sikhye (sweet rice drink) far right, namul (seasoned greens) in the middle.',
+  'Jo-yul-i-si: from the left, jujube (jo), chestnut (yul), pear (i), persimmon (si). The red apple goes at the far east, per hongdong-baekseo.',
+]:[
   '추석엔 밥·국 대신 송편을 올려요. 송편, 술잔, 수저가 첫째 줄이에요. 순서는 자유!',
   '어동육서: 생선전은 동쪽(오른쪽), 고기전은 서쪽(왼쪽), 채소전은 가운데.',
   '어동육서 + 두동미서: 고기 산적은 서쪽, 조기는 동쪽이고 머리도 동쪽을 봐야 해요. 탕국은 가운데.',
   '좌포우혜: 포는 왼쪽 끝, 식혜는 오른쪽 끝, 나물은 가운데.',
   '조율이시: 왼쪽부터 대추(조), 밤(율), 배(이), 감(시). 붉은 사과는 홍동백서에 따라 동쪽 끝.',
 ];
-let SLOT_HINT=[['송편·잔','송편·잔','송편·잔'],['고기','채소','생선'],['고기','국','생선'],['포','나물','마실 것'],['조','율','이','시','붉은']];
+let SLOT_HINT=EN?[['Cake·cup','Cake·cup','Cake·cup'],['Meat','Veg','Fish'],['Meat','Soup','Fish'],['Dried','Namul','Drink'],['Jo','Yul','I','Si','Red']]:[['송편·잔','송편·잔','송편·잔'],['고기','채소','생선'],['고기','국','생선'],['포','나물','마실 것'],['조','율','이','시','붉은']];
 const SHOP2TABLE={dongtae:'dongtae',pork:'ttaeng',zucchini:'hobak',beef:'sanjeok',apple:'apple',pear:'pear',chestnut:'chestnut',jujube:'jujube',persimmon:'persimmon',songpyeon:'songpyeon'};
 const REGIONS={
   seoul:{name:'서울·경기',short:'서울',fish:'jogi'},
@@ -692,12 +773,18 @@ const FRUITS={
   hongdong:{name:'홍동백서 우선',order:['pear','chestnut','persimmon','jujube','apple'],hint:['흰','흰','주황','붉은','붉은'],
     text:'홍동백서: 흰 과일(배, 밤)은 서쪽, 붉은 과일(대추, 사과)은 동쪽. 이 집은 서쪽부터 배, 밤, 곶감, 대추, 사과예요.'},
 };
+overlay(Object.values(REGIONS),[{name:'Seoul area',short:'Seoul'},{name:'Gyeongsang',short:'Gyeongsang'},{name:'Jeolla',short:'Jeolla'}],'index');
+overlay(Object.values(FRUITS),[
+  {name:'Jo-yul-i-si first',hint:['Jo','Yul','I','Si','Red'],text:'Jo-yul-i-si: from the left, jujube (jo), chestnut (yul), pear (i), persimmon (si). The red apple goes at the far east, per hongdong-baekseo.'},
+  {name:'Hongdong-baekseo first',hint:['White','White','Orange','Red','Red'],text:'Hongdong-baekseo: pale fruit (pear, chestnut) west, red fruit (jujube, apple) east. In this house, from the west: pear, chestnut, persimmon, jujube, apple.'},
+],'index');
 function applyHouse(){
   const R=REGIONS[S.house.region],F=FRUITS[S.house.fruit],fish=R.fish;
   ROWS[2].slots[2]=[fish];
   ROWS[4].slots=F.order.map(x=>[x]);
   ROW_TEXT[2]=fish==='jogi'
-    ?'어동육서 + 두동미서: 고기 산적은 서쪽, 조기는 동쪽이고 머리도 동쪽을 봐야 해요. 탕국은 가운데.'
+    ?L('어동육서 + 두동미서: 고기 산적은 서쪽, 조기는 동쪽이고 머리도 동쪽을 봐야 해요. 탕국은 가운데.','Eodong-yukseo + Dudong-miseo: beef skewers west, croaker east, with its head pointing east. Tangguk in the middle.')
+    :EN?`Eodong-yukseo: beef skewers west, the fish (${FOOD[fish].name.toLowerCase()}) east. ${fish==='dombaegi'?'Dombaegi, skewered shark meat, is a staple of Gyeongsang tables.':'No Jeolla table is complete without steamed skate.'} Tangguk in the middle.`
     :`어동육서: 고기 산적은 서쪽, 생선인 ${FOOD[fish].name}은(는) 동쪽. ${fish==='dombaegi'?'돔배기는 상어고기 산적으로, 경상도 차례상의 단골이에요.':'전라도 차례상엔 홍어찜이 빠지지 않아요.'} 탕국은 가운데.`;
   ROW_TEXT[4]=F.text;
   SLOT_HINT[4]=F.hint;
@@ -708,58 +795,61 @@ function decoyOf(id){
   const fishes=['jogi','dombaegi','hongeo'],mine=REGIONS[S.house.region].fish;
   if(fishes.includes(id)&&id!==mine){
     const other=Object.values(REGIONS).find(r=>r.fish===id);
-    return[`여기가 ${other.short}냐! 우리 집은 ${FOOD[mine].name}다!`,'지역마다 차례상이 달라요. 서울·경기는 조기, 경상도는 돔배기(상어고기), 전라도는 홍어를 올리는 집이 많아요.'];
+    return EN?[`Is this ${other.short}?! Our house uses ${FOOD[mine].name.toLowerCase()}!`,'Tables differ by region: Seoul-area families often use croaker, Gyeongsang families dombaegi (shark meat), Jeolla families skate.']
+      :[`여기가 ${other.short}냐! 우리 집은 ${FOOD[mine].name}다!`,'지역마다 차례상이 달라요. 서울·경기는 조기, 경상도는 돔배기(상어고기), 전라도는 홍어를 올리는 집이 많아요.'];
   }
   return null;
 }
 /* 1부 결과가 차례상 음식에 남기는 흔적 */
 function fv(id){
   const c=S.carry;
-  if(c.missing.has(id))return{tag:'편의점',cls:''};
-  if(c.burnt.has(id))return{tag:'탄',cls:'burnt'};
-  if(id==='apple'&&c.ugly)return{tag:'못난이',cls:''};
-  if(id==='tang'&&c.soup!=='good')return{tag:c.soup==='salty'?'짠':'맹탕',cls:''};
-  return{tag:'',cls:''};
+  if(c.missing.has(id))return{kind:'store',tag:L('편의점','Store'),cls:''};
+  if(c.burnt.has(id))return{kind:'burnt',tag:L('탄','Burnt'),cls:'burnt'};
+  if(id==='apple'&&c.ugly)return{kind:'ugly',tag:L('못난이','Ugly'),cls:''};
+  if(id==='tang'&&c.soup!=='good')return{kind:c.soup,tag:c.soup==='salty'?L('짠','Salty'):L('맹탕','Bland'),cls:''};
+  return{kind:'',tag:'',cls:''};
 }
 function carryReact(id){
   if(S.reacted.has(id))return;const v=fv(id);if(!v.tag)return;S.reacted.add(id);
   const n=FOOD[id].name;
-  if(v.tag==='탄'){addScore(-6);slap(`탄 ${n}을(를) 조상님 상에 올리니!`,6)}
-  else if(v.tag==='편의점'){addScore(-5);say(`${n}은(는) 어제 빠뜨렸지? 남편이 편의점에서 사 왔다고… 에휴.`,'angry')}
-  else if(v.tag==='못난이'){addScore(-3);say('못난이 사과… 조상님이 이해하시겠지. 금사과 시대니까.')}
-  else{addScore(-5);say(v.tag==='짠'?'짠 탕국을 조상님께 올리는구나…':'맹탕을 올리는구나… 조상님이 뭐라 하시겠니.','angry')}
+  if(v.kind==='burnt'){addScore(-6);slap(EN?`Burnt ${n.toLowerCase()} on the ancestors' table?!`:`탄 ${n}을(를) 조상님 상에 올리니!`,6)}
+  else if(v.kind==='store'){addScore(-5);say(EN?`You forgot the ${n.toLowerCase()} yesterday? Your husband bought it at the convenience store… sigh.`:`${n}은(는) 어제 빠뜨렸지? 남편이 편의점에서 사 왔다고… 에휴.`,'angry')}
+  else if(v.kind==='ugly'){addScore(-3);say(L('못난이 사과… 조상님이 이해하시겠지. 금사과 시대니까.',"Ugly apples… the ancestors will understand. Apples cost a fortune these days."))}
+  else{addScore(-5);say(v.kind==='salty'?L('짠 탕국을 조상님께 올리는구나…','Serving the ancestors salty soup…'):L('맹탕을 올리는구나… 조상님이 뭐라 하시겠니.','Serving them plain water… what will the ancestors say?'),'angry')}
 }
 function carrySummary(){
   const c=S.carry,items=[];
-  c.burnt.forEach(id=>items.push(`탄 ${FOOD[id].name}`));
-  c.missing.forEach(id=>items.push(`편의점 ${FOOD[id].name}`));
-  if(c.ugly)items.push('못난이 사과');
-  if(c.soup!=='good')items.push(c.soup==='salty'?'짠 탕국':'맹탕 탕국');
-  return items.length?`<div class="list">${items.map(x=>`<span>${x}</span>`).join('')}</div><p class="muted">어제의 실수가 그대로 상에 올라갑니다.</p>`:'';
+  c.burnt.forEach(id=>items.push(L(`탄 ${FOOD[id].name}`,`Burnt ${FOOD[id].name.toLowerCase()}`)));
+  c.missing.forEach(id=>items.push(L(`편의점 ${FOOD[id].name}`,`Store-bought ${FOOD[id].name.toLowerCase()}`)));
+  if(c.ugly)items.push(L('못난이 사과','Ugly apples'));
+  if(c.soup!=='good')items.push(c.soup==='salty'?L('짠 탕국','Salty tangguk'):L('맹탕 탕국','Bland tangguk'));
+  return items.length?`<div class="list">${items.map(x=>`<span>${x}</span>`).join('')}</div><p class="muted">${L('어제의 실수가 그대로 상에 올라갑니다.',"Yesterday's mistakes go straight onto the table.")}</p>`:'';
 }
 const ROW_DECOY=['tteokguk',null,'chicken','kimchi',null];
-const ROW_SAY_EASY=['첫 줄은 송편이랑 잔이다.','둘째 줄, 전 올려라. 생선이 어디 가는지 알지?','셋째 줄. 조기 머리 조심해라.','넷째 줄. 포랑 식혜 헷갈리지 마라.','마지막 과일 줄. 조율이시!'];
-const ROW_SAY_HARD=['첫 줄.','둘째 줄. 알아서 해 봐라.','셋째 줄.','넷째 줄.','과일. 10년 했으면 알겠지.'];
-const MODES=[['newbie','새댁','한 줄씩 차려요. 자리 힌트와 규칙 설명이 있고 시간제한이 없어요.'],['decade','10년차','한 줄씩 차리지만 힌트가 없어요. 규칙은 어머님께 여쭤봐야 해요.'],['jongbu','종부','17칸을 한 번에, 120초 안에. 채점은 마지막에 한 번.']];
+const ROW_SAY_EASY=EN?['Row one: songpyeon and cups.','Row two, the jeon. You know where the fish goes?','Row three. Mind the fish head.',"Row four. Don't mix up the dried fish and the sikhye.",'Last row, the fruit. Mind the order!']
+  :['첫 줄은 송편이랑 잔이다.','둘째 줄, 전 올려라. 생선이 어디 가는지 알지?','셋째 줄. 조기 머리 조심해라.','넷째 줄. 포랑 식혜 헷갈리지 마라.','마지막 과일 줄. 조율이시!'];
+const ROW_SAY_HARD=EN?['Row one.','Row two. Figure it out.','Row three.','Row four.','Fruit. Ten years in, you should know.']:['첫 줄.','둘째 줄. 알아서 해 봐라.','셋째 줄.','넷째 줄.','과일. 10년 했으면 알겠지.'];
+const MODES=EN?[['newbie','Newlywed','One row at a time, with spot hints and rule explanations. No time limit.'],['decade','10-year veteran','One row at a time, but no hints. Ask Mother-in-law for the rules.'],['jongbu','Jongbu','The head daughter-in-law, keeper of the rites. All 17 spots at once in 120 seconds, graded once at the end.']]
+  :[['newbie','새댁','한 줄씩 차려요. 자리 힌트와 규칙 설명이 있고 시간제한이 없어요.'],['decade','10년차','한 줄씩 차리지만 힌트가 없어요. 규칙은 어머님께 여쭤봐야 해요.'],['jongbu','종부','17칸을 한 번에, 120초 안에. 채점은 마지막에 한 번.']];
 function getUnlock(){try{return +localStorage.getItem('jesasang-unlock')||1}catch(e){return 1}}
 function setUnlock(n){try{if(n>getUnlock())localStorage.setItem('jesasang-unlock',String(n))}catch(e){}}
 
 function table(){
-  $('stageChip').textContent='2부 차례상';
+  $('stageChip').textContent=L('2부 차례상','Part 2 Table');
   const un=getUnlock();
-  $('sub').innerHTML='<span>난이도를 고르세요</span><span></span>';
+  $('sub').innerHTML=`<span>${L('난이도를 고르세요','Choose a difficulty')}</span><span></span>`;
   $('stage').innerHTML=`
-    <div class="card" style="display:flex;flex-direction:column;gap:8px"><h2>우리 집 법도</h2><p class="muted">집안마다 차례상이 달라요. 어머님 말씀이 곧 법도입니다.</p>
-      <div class="muted">지역</div><div class="btn-row">${Object.entries(REGIONS).map(([k,r])=>`<button class="chip-btn ${S.house.region===k?'on':''}" data-region="${k}">${r.name}</button>`).join('')}</div>
-      <div class="muted">과일 줄</div><div class="hint-row">${Object.entries(FRUITS).map(([k,f])=>`<button class="chip-btn ${S.house.fruit===k?'on':''}" data-fruit="${k}">${f.name}</button>`).join('')}</div>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px"><h2>${L('우리 집 법도','Family rules')}</h2><p class="muted">${L('집안마다 차례상이 달라요. 어머님 말씀이 곧 법도입니다.',"Every family sets the table a little differently. Mother-in-law's word is law.")}</p>
+      <div class="muted">${L('지역','Region')}</div><div class="btn-row">${Object.entries(REGIONS).map(([k,r])=>`<button class="chip-btn ${S.house.region===k?'on':''}" data-region="${k}">${r.name}</button>`).join('')}</div>
+      <div class="muted">${L('과일 줄','Fruit row')}</div><div class="hint-row">${Object.entries(FRUITS).map(([k,f])=>`<button class="chip-btn ${S.house.fruit===k?'on':''}" data-fruit="${k}">${f.name}</button>`).join('')}</div>
     </div>
-    <div class="card" style="display:flex;flex-direction:column;gap:6px"><h2>며느리 몇 년 차세요?</h2><p class="muted">새댁 모드를 깨면 10년차, 10년차를 깨면 종부 모드가 열려요.</p></div>
-    ${MODES.map(([k,n,d],i)=>{const lock=i+1>un;return`<button class="mode card ${lock?'locked':''}" data-m="${k}" ${lock?'disabled':''}><span class="mn">${lock?'🔒 ':''}${n}</span><span class="md">${lock?`${MODES[i-1][1]} 모드를 깨면 열려요.`:d}</span></button>`}).join('')}`;
-  say('상 차리는 건 해 봤니? 우리 집 법도부터 알고 시작해라.');
+    <div class="card" style="display:flex;flex-direction:column;gap:6px"><h2>${L('며느리 몇 년 차세요?','How long have you been a daughter-in-law?')}</h2><p class="muted">${L('새댁 모드를 깨면 10년차, 10년차를 깨면 종부 모드가 열려요.','Clear Newlywed to unlock 10-year veteran, then clear that to unlock Jongbu.')}</p></div>
+    ${MODES.map(([k,n,d],i)=>{const lock=i+1>un;return`<button class="mode card ${lock?'locked':''}" data-m="${k}" ${lock?'disabled':''}><span class="mn">${lock?'🔒 ':''}${n}</span><span class="md">${lock?(EN?`Clear ${MODES[i-1][1]} mode to unlock.`:`${MODES[i-1][1]} 모드를 깨면 열려요.`):d}</span></button>`}).join('')}`;
+  say(L('상 차리는 건 해 봤니? 우리 집 법도부터 알고 시작해라.','Ever set a charye table? Learn our family rules first.'));
   document.querySelectorAll('[data-region]').forEach(b=>b.onclick=()=>{S.house.region=b.dataset.region;table()});
   document.querySelectorAll('[data-fruit]').forEach(b=>b.onclick=()=>{S.house.fruit=b.dataset.fruit;table()});
   document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
-    const m=b.dataset.m;S.mode=MODES.find(x=>x[0]===m)[1];S.unlockMsg='';applyHouse();S.reacted=new Set();
+    const m=b.dataset.m;S.modeKey=m;S.mode=MODES.find(x=>x[0]===m)[1];S.unlockMsg='';applyHouse();S.reacted=new Set();
     m==='jongbu'?fullTable():stagedTable(m==='newbie');
   });
 }
@@ -771,65 +861,65 @@ function stagedTable(easy){
     if(cur===0){rowTray=['cup','songpyeon','sijeop']}else rowTray=[...set];
     if(ROW_DECOY[cur])rowTray.push(ROW_DECOY[cur]);if(cur===2){const o=['jogi','dombaegi','hongeo'].filter(x=>x!==REGIONS[S.house.region].fish);rowTray.push(o[Math.random()*2|0])}rowTray.sort(()=>Math.random()-.5)};
   const render=()=>{
-    $('sub').innerHTML=`<span>${S.mode} 모드 · ${cur+1}/5열</span><span>실수 ${mistakes}번</span>`;
+    $('sub').innerHTML=EN?`<span>${S.mode} · row ${cur+1}/5</span><span>Mistakes: ${mistakes}</span>`:`<span>${S.mode} 모드 · ${cur+1}/5열</span><span>실수 ${mistakes}번</span>`;
     const inTray=rowTray.filter(id=>!slots.some(s=>s.item===id));
     let k=0;
     $('stage').innerHTML=`
       <div class="card" style="display:flex;flex-direction:column;gap:4px">
         <b style="font-family:var(--display);font-weight:400;font-size:18px">${ROWS[cur].name} · ${ROWS[cur].label}</b>
-        <p style="font-size:14px">${easy?ROW_TEXT[cur]:'규칙이 기억 안 나면 어머님께 여쭤보세요.'}</p>
+        <p style="font-size:14px">${easy?ROW_TEXT[cur]:L('규칙이 기억 안 나면 어머님께 여쭤보세요.',"Can't remember the rules? Ask Mother-in-law.")}</p>
       </div>
-      <div class="orient"><span>서 ◀</span><span class="spirit">신위 (지방·사진)</span><span>▶ 동</span></div>
+      <div class="orient"><span>${L('서 ◀','W ◀')}</span><span class="spirit">${L('신위 (지방·사진)','Ancestor tablet / photo')}</span><span>${L('▶ 동','▶ E')}</span></div>
       <div class="sang">${ROWS.map((r,ri)=>`<div class="srow ${ri===cur?'cur':ri>cur?'later':''}"><span class="rn">${ri+1}</span>${r.slots.map((_,si)=>{const s=slots[k],i=k++;const f=s.item&&FOOD[s.item];
-        if(f)return`<button class="slot" data-s="${i}" aria-label="${f.name}">${s.item==='jogi'?`<span class="flip">${f.ico}</span><span class="dir">머리 ▶</span>`:`<span class="${fv(s.item).cls}">${f.ico}</span>`}${fv(s.item).tag?`<span class="ctag">${fv(s.item).tag}</span>`:''}<small>${f.name}</small></button>`;
-        return`<button class="slot empty ${ri===cur&&sel?'ready':''} ${flash.has(i)?'bad':''}" data-s="${i}" aria-label="${ri+1}열 빈자리">${easy&&ri===cur?`<span class="hint">${SLOT_HINT[ri][si]}</span>`:''}</button>`}).join('')}</div>`).join('')}</div>
-      <div class="orient" style="justify-content:center"><span class="muted">▲ 제주(절하는 사람)가 이쪽에서 바라봐요</span></div>
+        if(f)return`<button class="slot" data-s="${i}" aria-label="${f.name}">${s.item==='jogi'?`<span class="flip">${f.ico}</span><span class="dir">${L('머리','Head')} ▶</span>`:`<span class="${fv(s.item).cls}">${f.ico}</span>`}${fv(s.item).tag?`<span class="ctag">${fv(s.item).tag}</span>`:''}<small>${f.name}</small></button>`;
+        return`<button class="slot empty ${ri===cur&&sel?'ready':''} ${flash.has(i)?'bad':''}" data-s="${i}" aria-label="${EN?`Row ${ri+1} empty spot`:`${ri+1}열 빈자리`}">${easy&&ri===cur?`<span class="hint">${SLOT_HINT[ri][si]}</span>`:''}</button>`}).join('')}</div>`).join('')}</div>
+      <div class="orient" style="justify-content:center"><span class="muted">${L('▲ 제주(절하는 사람)가 이쪽에서 바라봐요','▲ The chief mourner faces the table from here')}</span></div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px">
-        <div class="muted">${sel?`<b style="color:var(--red)">${FOOD[sel].name}</b> 을(를) 놓을 자리를 누르세요`:'쟁반에서 음식을 고른 뒤, 반짝이는 줄의 빈자리를 누르세요.'}</div>
-        ${sel==='jogi'?`<button class="chip-btn" id="flipFish">조기 머리 방향 바꾸기 (지금: ${fishEast?'동쪽 ▶':'서쪽 ◀'})</button>`:''}
+        <div class="muted">${sel?(EN?`Tap a spot for <b style="color:var(--red)">${FOOD[sel].name}</b>`:`<b style="color:var(--red)">${FOOD[sel].name}</b> 을(를) 놓을 자리를 누르세요`):L('쟁반에서 음식을 고른 뒤, 반짝이는 줄의 빈자리를 누르세요.','Pick a food from the tray, then tap an empty spot in the glowing row.')}</div>
+        ${sel==='jogi'?`<button class="chip-btn" id="flipFish">${L('조기 머리 방향 바꾸기','Turn the fish around')} (${L('지금','now')}: ${fishEast?L('동쪽 ▶','east ▶'):L('서쪽 ◀','west ◀')})</button>`:''}
         <div class="tray">${inTray.map(id=>`<button class="titem ${sel===id?'sel':''}" data-t="${id}"><span class="ico ${id==='jogi'&&fishEast?'flip':''} ${fv(id).cls}">${FOOD[id].ico}</span>${fv(id).tag?`<em class="ctag2">${fv(id).tag}</em>`:''}${FOOD[id].name}</button>`).join('')}</div>
       </div>
       <div class="hint-row">
-        <button class="chip-btn" id="askH">남편에게 물어보기</button>
-        <button class="chip-btn" id="askM">어머님께 여쭤보기</button>
+        <button class="chip-btn" id="askH">${L('남편에게 물어보기','Ask your husband')}</button>
+        <button class="chip-btn" id="askM">${L('어머님께 여쭤보기','Ask Mother-in-law')}</button>
       </div>
       <div class="ticker" id="ticker2">${GRUMBLES2[cur%GRUMBLES2.length]}</div>`;
     document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{sel=sel===b.dataset.t?null:b.dataset.t;render()});
     document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>place(+b.dataset.s));
     if($('flipFish'))$('flipFish').onclick=()=>{fishEast=!fishEast;render()};
     $('askH').onclick=()=>{$('ticker2').textContent=HUSBAND_HINTS[husband++%HUSBAND_HINTS.length]};
-    $('askM').onclick=()=>{S.patience=Math.max(0,S.patience-5);hud();tip(ROW_TEXT[cur]);say('그것도 모르니. 잘 들어라.','angry');if(S.patience<=0)go('over')};
+    $('askM').onclick=()=>{S.patience=Math.max(0,S.patience-5);hud();tip(ROW_TEXT[cur]);say(L('그것도 모르니. 잘 들어라.',"You don't know that? Listen carefully."),'angry');if(S.patience<=0)go('over')};
   };
   const miss=(i,line,rule,key)=>{mistakes++;addScore(-8);slap(line,8);tip(rule,{key});if(i!=null){flash.add(i);S.timers.push(setTimeout(()=>{flash.delete(i);if(!done&&S.screen==='table')render()},900))}};
   const place=i=>{
     if(done)return;const s=slots[i];
-    if(s.row!==cur){if(s.row>cur)say('그 줄은 아직이다. 한 줄씩 해라.');return}
+    if(s.row!==cur){if(s.row>cur)say(L('그 줄은 아직이다. 한 줄씩 해라.','Not that row yet. One row at a time.'));return}
     if(s.item)return;
-    if(!sel){say('쟁반에서 음식부터 골라라.');return}
+    if(!sel){say(L('쟁반에서 음식부터 골라라.','Pick a food from the tray first.'));return}
     const it=sel;sel=null;
     if(decoyOf(it)){const d=decoyOf(it);rowTray=rowTray.filter(x=>x!==it);miss(null,d[0],d[1],FOOD[it].key);render();return}
     if(s.accept.includes(it)){
-      if(it==='jogi'&&!fishEast){miss(i,'생선 머리가 왜 서쪽을 보니! 두동미서!',RULES.dudong);render();return}
-      s.item=it;addScore(10);say(['그렇지.','옳지.','그래, 거기.','제법이구나.'][Math.floor(Math.random()*4)],'happy');carryReact(it);
+      if(it==='jogi'&&!fishEast){miss(i,L('생선 머리가 왜 서쪽을 보니! 두동미서!','Why is the fish facing west?! Head east, tail west!'),RULES.dudong);render();return}
+      s.item=it;addScore(10);say(L(['그렇지.','옳지.','그래, 거기.','제법이구나.'],["That's it.",'Good.','Yes, right there.','Not bad at all.'])[Math.floor(Math.random()*4)],'happy');carryReact(it);
       render();
       if(slots.filter(x=>x.row===cur).every(x=>x.item))rowDone();
       return;
     }
     let line,rule;
-    if(cur===1||cur===2){line='생선은 동쪽, 고기는 서쪽! 어동육서도 모르니!';rule=RULES.eodong}
-    else if(cur===3){line='포는 왼쪽, 식혜는 오른쪽! 좌포우혜!';rule=RULES.jwapo}
-    else{line=S.house.fruit==='joyul'?(it==='apple'||s.accept.includes('apple')?'사과는 동쪽 끝! 홍동백서!':'대추, 밤, 배, 감! 조율이시!'):'흰 건 서쪽, 붉은 건 동쪽! 우리 집은 홍동백서다!';rule=ROW_TEXT[4]}
-    if(cur===1&&(it==='hobak'||s.accept.includes('hobak'))){line='호박전은 가운데다!';rule=ROW_TEXT[1]}
-    if(cur===2&&(it==='tang'||s.accept.includes('tang'))){line='탕국은 가운데 놔라!';rule=ROW_TEXT[2]}
-    if(cur===3&&(it==='namul'||s.accept.includes('namul'))){line='나물은 가운데다!';rule=ROW_TEXT[3]}
+    if(cur===1||cur===2){line=L('생선은 동쪽, 고기는 서쪽! 어동육서도 모르니!',"Fish east, meat west! Don't you know eodong-yukseo?!");rule=RULES.eodong}
+    else if(cur===3){line=L('포는 왼쪽, 식혜는 오른쪽! 좌포우혜!','Dried fish left, sikhye right! Jwapo-uhye!');rule=RULES.jwapo}
+    else{line=S.house.fruit==='joyul'?(it==='apple'||s.accept.includes('apple')?L('사과는 동쪽 끝! 홍동백서!','Apple at the far east! Red goes east!'):L('대추, 밤, 배, 감! 조율이시!','Jujube, chestnut, pear, persimmon! Jo-yul-i-si!')):L('흰 건 서쪽, 붉은 건 동쪽! 우리 집은 홍동백서다!','White west, red east! This house follows hongdong-baekseo!');rule=ROW_TEXT[4]}
+    if(cur===1&&(it==='hobak'||s.accept.includes('hobak'))){line=L('호박전은 가운데다!','Zucchini jeon goes in the middle!');rule=ROW_TEXT[1]}
+    if(cur===2&&(it==='tang'||s.accept.includes('tang'))){line=L('탕국은 가운데 놔라!','Tangguk goes in the middle!');rule=ROW_TEXT[2]}
+    if(cur===3&&(it==='namul'||s.accept.includes('namul'))){line=L('나물은 가운데다!','Namul goes in the middle!');rule=ROW_TEXT[3]}
     miss(i,line,rule);render();
   };
   const rowDone=()=>{
     if(cur===4){
-      done=true;let bonus=easy?60:110;if(!mistakes){bonus+=50;tip('실수 없이 완성! 보너스 50점',{learn:false})}
+      done=true;let bonus=easy?60:110;if(!mistakes){bonus+=50;tip(L('실수 없이 완성! 보너스 50점','Flawless! +50 bonus'),{learn:false})}
       addScore(bonus);setUnlock(easy?2:3);
-      S.unlockMsg=easy?'10년차 모드가 열렸어요':'종부 모드가 열렸어요';
-      say('…그래. 이만하면 조상님도 흡족하시겠다.','happy');
+      S.unlockMsg=easy?L('10년차 모드가 열렸어요','10-year veteran mode unlocked'):L('종부 모드가 열렸어요','Jongbu mode unlocked');
+      say(L('…그래. 이만하면 조상님도 흡족하시겠다.','…Fine. The ancestors will be pleased with that.'),'happy');
       S.timers.push(setTimeout(()=>go('rite'),1800));return;
     }
     S.timers.push(setTimeout(()=>{if(done||S.screen!=='table')return;cur++;buildTray();render();say((easy?ROW_SAY_EASY:ROW_SAY_HARD)[cur])},700));
@@ -838,40 +928,40 @@ function stagedTable(easy){
 }
 
 function fullTable(){
-  $('stageChip').textContent='2부 차례상';
+  $('stageChip').textContent=L('2부 차례상','Part 2 Table');
   const slots=[];ROWS.forEach((r,ri)=>r.slots.forEach((acc,si)=>slots.push({row:ri,idx:si,accept:acc,item:null})));
   const tray=Object.keys(FOOD).sort(()=>Math.random()-.5);
   let sel=null,fishEast=false,time=120,tries=0,done=false,bad=new Set(),asked=0,husband=0;
   const ruleKeys=['row','eodong','fish','jwapo','fruit'];
   const home=id=>{for(let r=0;r<ROWS.length;r++)if(ROWS[r].slots.some(a=>a.includes(id)))return r;return -1};
   const render=()=>{
-    $('sub').innerHTML=`<span>남은 시간 ${Math.ceil(time)}초</span><span>올린 음식 ${slots.filter(s=>s.item).length}/${slots.length}</span>`;
+    $('sub').innerHTML=`<span>${L('남은 시간','Time')} ${Math.ceil(time)}${L('초','s')}</span><span>${L('올린 음식','Placed')} ${slots.filter(s=>s.item).length}/${slots.length}</span>`;
     const inTray=tray.filter(id=>!slots.some(s=>s.item===id));
     let k=0;
     $('stage').innerHTML=`
-      <div class="orient"><span>서 ◀</span><span class="spirit">신위 (지방·사진)</span><span>▶ 동</span></div>
+      <div class="orient"><span>${L('서 ◀','W ◀')}</span><span class="spirit">${L('신위 (지방·사진)','Ancestor tablet / photo')}</span><span>${L('▶ 동','▶ E')}</span></div>
       <div class="sang">${ROWS.map((r,ri)=>`<div class="srow"><span class="rn">${ri+1}</span>${r.slots.map(()=>{const s=slots[k],i=k++;const f=s.item&&FOOD[s.item];
-        return f?`<button class="slot ${bad.has(i)?'bad':''}" data-s="${i}" aria-label="${f.name}">${s.item==='jogi'?`<span class="${fishEast?'flip':''}">${f.ico}</span><span class="dir">머리 ${fishEast?'▶':'◀'}</span>`:`<span class="${fv(s.item).cls}">${f.ico}</span>`}${fv(s.item).tag?`<span class="ctag">${fv(s.item).tag}</span>`:''}<small>${f.name.length>4?f.name.slice(0,4):f.name}</small></button>`
-        :`<button class="slot empty ${sel?'ready':''} ${bad.has(i)?'bad':''}" data-s="${i}" aria-label="${ri+1}열 빈자리"></button>`}).join('')}</div>`).join('')}</div>
-      <div class="orient" style="justify-content:center"><span class="muted">▲ 제주(절하는 사람)가 이쪽에서 바라봐요</span></div>
+        return f?`<button class="slot ${bad.has(i)?'bad':''}" data-s="${i}" aria-label="${f.name}">${s.item==='jogi'?`<span class="${fishEast?'flip':''}">${f.ico}</span><span class="dir">${L('머리','Head')} ${fishEast?'▶':'◀'}</span>`:`<span class="${fv(s.item).cls}">${f.ico}</span>`}${fv(s.item).tag?`<span class="ctag">${fv(s.item).tag}</span>`:''}<small>${!EN&&f.name.length>4?f.name.slice(0,4):f.name}</small></button>`
+        :`<button class="slot empty ${sel?'ready':''} ${bad.has(i)?'bad':''}" data-s="${i}" aria-label="${EN?`Row ${ri+1} empty spot`:`${ri+1}열 빈자리`}"></button>`}).join('')}</div>`).join('')}</div>
+      <div class="orient" style="justify-content:center"><span class="muted">${L('▲ 제주(절하는 사람)가 이쪽에서 바라봐요','▲ The chief mourner faces the table from here')}</span></div>
       <div class="card" style="display:flex;flex-direction:column;gap:8px">
-        <div class="muted">${sel?`<b style="color:var(--red)">${FOOD[sel].name}</b> 을(를) 놓을 자리를 누르세요`:'음식을 고른 뒤 상 위 자리를 누르세요. 올린 음식을 누르면 내려와요.'}</div>
-        ${sel==='jogi'?`<button class="chip-btn" id="flipFish">조기 머리 방향 바꾸기 (지금: ${fishEast?'동쪽 ▶':'서쪽 ◀'})</button>`:''}
-        <div class="tray">${inTray.map(id=>`<button class="titem ${sel===id?'sel':''}" data-t="${id}"><span class="ico ${id==='jogi'&&fishEast?'flip':''} ${fv(id).cls}">${FOOD[id].ico}</span>${fv(id).tag?`<em class="ctag2">${fv(id).tag}</em>`:''}${FOOD[id].name}</button>`).join('')||'<span class="muted">쟁반이 비었어요</span>'}</div>
+        <div class="muted">${sel?(EN?`Tap a spot for <b style="color:var(--red)">${FOOD[sel].name}</b>`:`<b style="color:var(--red)">${FOOD[sel].name}</b> 을(를) 놓을 자리를 누르세요`):L('음식을 고른 뒤 상 위 자리를 누르세요. 올린 음식을 누르면 내려와요.','Pick a food, then tap a spot on the table. Tap a placed food to take it back.')}</div>
+        ${sel==='jogi'?`<button class="chip-btn" id="flipFish">${L('조기 머리 방향 바꾸기','Turn the fish around')} (${L('지금','now')}: ${fishEast?L('동쪽 ▶','east ▶'):L('서쪽 ◀','west ◀')})</button>`:''}
+        <div class="tray">${inTray.map(id=>`<button class="titem ${sel===id?'sel':''}" data-t="${id}"><span class="ico ${id==='jogi'&&fishEast?'flip':''} ${fv(id).cls}">${FOOD[id].ico}</span>${fv(id).tag?`<em class="ctag2">${fv(id).tag}</em>`:''}${FOOD[id].name}</button>`).join('')||`<span class="muted">${L('쟁반이 비었어요','The tray is empty')}</span>`}</div>
       </div>
       <div class="hint-row">
-        <button class="chip-btn" id="askH">남편에게 물어보기</button>
-        <button class="chip-btn" id="askM">어머님께 여쭤보기</button>
+        <button class="chip-btn" id="askH">${L('남편에게 물어보기','Ask your husband')}</button>
+        <button class="chip-btn" id="askM">${L('어머님께 여쭤보기','Ask Mother-in-law')}</button>
       </div>
       <div class="ticker" id="ticker2">${GRUMBLES2[0]}</div>
-      <button class="big-btn" id="submit">차례 올리기</button>`;
+      <button class="big-btn" id="submit">${L('차례 올리기','Offer the table')}</button>`;
     document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{sel=sel===b.dataset.t?null:b.dataset.t;render()});
     document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>place(+b.dataset.s));
     if($('flipFish'))$('flipFish').onclick=()=>{fishEast=!fishEast;render()};
     $('askH').onclick=()=>{$('ticker2').textContent=HUSBAND_HINTS[husband++%HUSBAND_HINTS.length]};
     $('askM').onclick=()=>{
-      if(asked>=ruleKeys.length){say('다 알려줬다. 이제 네가 해라.');return}
-      S.patience=Math.max(0,S.patience-6);hud();tip(RULES[ruleKeys[asked++]]);say('그것도 모르니. 잘 들어라.','angry');
+      if(asked>=ruleKeys.length){say(L('다 알려줬다. 이제 네가 해라.',"I've told you everything. Your turn."));return}
+      S.patience=Math.max(0,S.patience-6);hud();tip(RULES[ruleKeys[asked++]]);say(L('그것도 모르니. 잘 들어라.',"You don't know that? Listen carefully."),'angry');
       if(S.patience<=0)go('over');
     };
     $('submit').onclick=submit;
@@ -889,12 +979,12 @@ function fullTable(){
   const check=()=>{
     const errs=[];
     slots.forEach((s,i)=>{
-      if(!s.item){errs.push([i,'빈자리가 있잖니! 상을 다 채워라.','row']);return}
-      if(s.accept.includes(s.item)){if(s.item==='jogi'&&!fishEast)errs.push([i,'생선 머리가 왜 서쪽을 보니! 두동미서!','dudong']);return}
-      if(home(s.item)!==s.row){errs.push([i,`${FOOD[s.item].name}은(는) ${home(s.item)+1}열 음식이다!`,'row']);return}
-      if(s.row===1)errs.push([i,'생선은 동쪽, 고기는 서쪽! 어동육서도 모르니!','eodong']);else if(s.row===2)errs.push([i,'생선은 동쪽, 고기는 서쪽! 어동육서도 모르니!','fish']);
-      else if(s.row===3)errs.push([i,'포는 왼쪽, 식혜는 오른쪽! 좌포우혜!','jwapo']);
-      else if(s.row===4)errs.push([i,S.house.fruit==='joyul'?(s.item==='apple'||s.accept.includes('apple')?'사과는 동쪽 끝! 홍동백서!':'대추, 밤, 배, 감! 조율이시!'):'흰 건 서쪽, 붉은 건 동쪽! 우리 집은 홍동백서다!','fruit']);
+      if(!s.item){errs.push([i,L('빈자리가 있잖니! 상을 다 채워라.','There are empty spots! Fill the table!'),'row']);return}
+      if(s.accept.includes(s.item)){if(s.item==='jogi'&&!fishEast)errs.push([i,L('생선 머리가 왜 서쪽을 보니! 두동미서!','Why is the fish facing west?! Head east, tail west!'),'dudong']);return}
+      if(home(s.item)!==s.row){errs.push([i,EN?`${FOOD[s.item].name} belongs in row ${home(s.item)+1}!`:`${FOOD[s.item].name}은(는) ${home(s.item)+1}열 음식이다!`,'row']);return}
+      if(s.row===1)errs.push([i,L('생선은 동쪽, 고기는 서쪽! 어동육서도 모르니!',"Fish east, meat west! Don't you know eodong-yukseo?!"),'eodong']);else if(s.row===2)errs.push([i,L('생선은 동쪽, 고기는 서쪽! 어동육서도 모르니!',"Fish east, meat west! Don't you know eodong-yukseo?!"),'fish']);
+      else if(s.row===3)errs.push([i,L('포는 왼쪽, 식혜는 오른쪽! 좌포우혜!','Dried fish left, sikhye right! Jwapo-uhye!'),'jwapo']);
+      else if(s.row===4)errs.push([i,S.house.fruit==='joyul'?(s.item==='apple'||s.accept.includes('apple')?L('사과는 동쪽 끝! 홍동백서!','Apple at the far east! Red goes east!'):L('대추, 밤, 배, 감! 조율이시!','Jujube, chestnut, pear, persimmon! Jo-yul-i-si!')):L('흰 건 서쪽, 붉은 건 동쪽! 우리 집은 홍동백서다!','White west, red east! This house follows hongdong-baekseo!'),'fruit']);
     });
     return errs;
   };
@@ -902,22 +992,22 @@ function fullTable(){
     if(done)return;
     const errs=check();
     if(!errs.length){
-      done=true;const bonus=Math.ceil(time)*2;addScore(170+bonus);S.unlockMsg='종부 모드 클리어!';
-      say('…그래. 이만하면 조상님도 흡족하시겠다.','happy');tip('차례상 완성! 남은 시간 보너스 '+bonus+'점',{learn:false});
+      done=true;const bonus=Math.ceil(time)*2;addScore(170+bonus);S.unlockMsg=L('종부 모드 클리어!','Jongbu mode cleared!');
+      say(L('…그래. 이만하면 조상님도 흡족하시겠다.','…Fine. The ancestors will be pleased with that.'),'happy');tip(EN?`Table complete! Time bonus +${bonus}`:'차례상 완성! 남은 시간 보너스 '+bonus+'점',{learn:false});
       S.timers.push(setTimeout(()=>go('rite'),1800));return;
     }
     tries++;bad=new Set(errs.map(e=>e[0]));
     addScore(-15);tip(RULES[errs[0][2]]);
-    slap(errs[0][1]+(errs.length>1?` (틀린 데 ${errs.length}곳)`:''),12);
+    slap(errs[0][1]+(errs.length>1?(EN?` (${errs.length} mistakes)`:` (틀린 데 ${errs.length}곳)`):''),12);
     if(tries>=3&&S.patience>0){done=true;addScore(slots.filter((s,i)=>!bad.has(i)).length*5);
-      S.timers.push(setTimeout(()=>{say('됐다, 내가 고친다. 넌 절이나 해라.','angry');setTimeout(()=>S.screen==='table'&&go('rite'),1400)},1400))}
+      S.timers.push(setTimeout(()=>{say(L('됐다, 내가 고친다. 넌 절이나 해라.',"Enough, I'll fix it. You go bow."),'angry');setTimeout(()=>S.screen==='table'&&go('rite'),1400)},1400))}
     render();
   };
   S.timers.push(setInterval(()=>{if(done)return;time-=1;
-    const sub=$('sub');if(sub)sub.firstElementChild.textContent=`남은 시간 ${Math.max(0,time)}초`;
+    const sub=$('sub');if(sub)sub.firstElementChild.textContent=`${L('남은 시간','Time')} ${Math.max(0,time)}${L('초','s')}`;
     if(time%7===0&&$('ticker2'))$('ticker2').textContent=GRUMBLES2[(time/7)%GRUMBLES2.length|0];
     if(time<=0){submit();if(!done){done=true;S.timers.push(setTimeout(()=>go('rite'),1600))}}},1000));
-  say('신위 쪽이 위다. 제주 기준으로 오른쪽이 동쪽이고.');
+  say(L('신위 쪽이 위다. 제주 기준으로 오른쪽이 동쪽이고.',"The ancestor tablet is at the top. From where the chief mourner stands, right is east."));
   render();
 }
 
@@ -933,19 +1023,30 @@ const RITE=[
   {id:'cheolsang',hanja:'撤床',gloss:'상을 치움',name:'철상',desc:'차례상을 물려요.',early:'상 치우긴 이르다!'},
   {id:'eumbok',hanja:'飮福',gloss:'음식을 나눠 먹음',name:'음복',desc:'차례 음식을 나눠 먹으며 조상님의 복을 받아요.',early:'먹는 것부터 챙기니!'},
 ];
-const GRUMBLES3=['사촌 형: 절 두 번 반 아니야?','조카: 할머니, 숟가락을 왜 송편에 꽂아요?','남편: (절하다가 무릎에서 딱 소리)','작은아버지: 우리 때는 새벽 5시에 지냈어~','큰아버지: 지방 누가 썼니? 顯 자가 삐뚤다.','조카: 음복은 언제 해요? 배고파요.'];
+overlay(RITE,{
+  gangsin:{name:'Gangsin',gloss:'Inviting the ancestors',desc:'The chief mourner lights incense and pours wine into the mosa bowl in three parts to invite the ancestors down.'},
+  chamsin:{name:'Chamsin',gloss:'Greeting them',desc:'Everyone bows together to greet the ancestors.',early:"Bowing before you've even invited them?!"},
+  heonjak:{name:'Heonjak',gloss:'Offering wine',desc:'The chief mourner offers one cup of wine. At charye, wine is offered only once.',early:"Wine before you've invited them?!"},
+  sapsi:{name:'Sapsi',gloss:'Setting the spoon',desc:'A spoon is stuck into the songpyeon and the chopsticks are laid out neatly.',early:'Too early for the spoon!'},
+  sirip:{name:'Sirip',gloss:'Standing by',desc:'Everyone bows their head and waits quietly while the ancestors eat.',early:'This is no time to stand around!'},
+  cheolsi:{name:'Cheolsi',gloss:'Taking back utensils',desc:'The spoon and chopsticks are taken back.',early:'The ancestors are still eating!'},
+  sasin:{name:'Sasin',gloss:'Saying farewell',desc:'Everyone bows to see the ancestors off. The paper tablet (jibang) is burned now.',early:'Sending the ancestors off already?!'},
+  cheolsang:{name:'Cheolsang',gloss:'Clearing the table',desc:'The charye table is cleared.',early:'Too early to clear the table!'},
+  eumbok:{name:'Eumbok',gloss:'Sharing the food',desc:"Everyone shares the ritual food and receives the ancestors' blessing.",early:'Thinking about food first?!'},
+});
+const GRUMBLES3=EN?['Cousin: Is it two and a half bows?','Nephew: Grandma, why do we stick a spoon in the songpyeon?','Husband: (knees crack mid-bow)','Uncle: In my day we did this at 5 a.m.~','Eldest uncle: Who wrote the jibang? That 顯 is crooked.','Nephew: When do we eat? I\'m hungry.']:['사촌 형: 절 두 번 반 아니야?','조카: 할머니, 숟가락을 왜 송편에 꽂아요?','남편: (절하다가 무릎에서 딱 소리)','작은아버지: 우리 때는 새벽 5시에 지냈어~','큰아버지: 지방 누가 썼니? 顯 자가 삐뚤다.','조카: 음복은 언제 해요? 배고파요.'];
 function rite(){
-  $('stageChip').textContent='3부 차례';
-  $('sub').innerHTML='<span>차례 용어 미리 보기</span><span></span>';
+  $('stageChip').textContent=L('3부 차례','Part 3 Rite');
+  $('sub').innerHTML=`<span>${L('차례 용어 미리 보기','Terms preview')}</span><span></span>`;
   const shuffled=[...RITE].sort(()=>Math.random()-.5);
   $('stage').innerHTML=`
     <div class="card" style="display:flex;flex-direction:column;gap:8px">
-      <h2>차례 용어부터 알고 가요</h2>
-      <p style="font-size:14px">차례는 <b>모시고 → 인사드리고 → 대접하고 → 배웅하고 → 정리하는</b> 흐름이에요. 뜻을 읽고 순서는 직접 맞혀 보세요.</p>
+      <h2>${L('차례 용어부터 알고 가요','Learn the steps first')}</h2>
+      <p style="font-size:14px">${L('차례는 <b>모시고 → 인사드리고 → 대접하고 → 배웅하고 → 정리하는</b> 흐름이에요. 뜻을 읽고 순서는 직접 맞혀 보세요.','A charye rite flows like hosting a guest: <b>invite → greet → serve → send off → tidy up</b>. Read what each step means, then work out the order yourself.')}</p>
     </div>
     <div class="card"><dl class="terms">${shuffled.map(r=>`<div><dt>${r.name}<small>${r.hanja}</small></dt><dd><b>${r.gloss}</b>${r.desc}</dd></div>`).join('')}</dl></div>
-    <button class="big-btn" id="riteGo">차례 시작하기</button>`;
-  say('뜻만 알면 순서는 저절로 보인다.');
+    <button class="big-btn" id="riteGo">${L('차례 시작하기','Begin the rite')}</button>`;
+  say(L('뜻만 알면 순서는 저절로 보인다.','Know the meanings and the order falls into place.'));
   $('riteGo').onclick=runRite;
 }
 function runRite(){
@@ -954,30 +1055,30 @@ function runRite(){
   const cards=RITE.map(r=>r.id).sort(()=>Math.random()-.5);
   const R=id=>RITE.find(r=>r.id===id);
   const render=()=>{
-    $('sub').innerHTML=`<span>차례 순서 ${pos}/${seq.length}</span><span>실수 ${mistakes}번</span>`;
+    $('sub').innerHTML=EN?`<span>Steps ${pos}/${seq.length}</span><span>Mistakes: ${mistakes}</span>`:`<span>차례 순서 ${pos}/${seq.length}</span><span>실수 ${mistakes}번</span>`;
     const left=cards.filter(id=>!seq.slice(0,pos).includes(id));
     let panel='';
-    if(act==='pour')panel=`<div class="card" style="display:flex;flex-direction:column;gap:8px"><b class="act-t">강신 · 술 붓기</b><p style="font-size:14px">모사 그릇에 술을 세 번에 나눠 부으세요.</p><div class="pour">${[0,1,2].map(k=>`<span class="${k<pours?'on':''}"></span>`).join('')}</div><button class="big-btn alt" id="pourBtn">쪼르륵</button></div>`;
-    if(act==='bow')panel=`<div class="card" style="display:flex;flex-direction:column;gap:8px"><b class="act-t">${R(seq[pos-1]).name} · 절하기</b><p style="font-size:14px">몇 번 절할까요?</p><div class="btn-row"><button class="chip-btn" data-bow="1">한 번</button><button class="chip-btn" data-bow="2">두 번</button><button class="chip-btn" data-bow="4">네 번</button></div></div>`;
-    if(act==='spoon')panel=`<div class="card" style="display:flex;flex-direction:column;gap:8px"><b class="act-t">삽시정저 · 숟가락 꽂기</b><p style="font-size:14px">숟가락의 오목한 면이 어느 쪽을 보게 꽂을까요?</p><div class="hint-row"><button class="chip-btn" data-spoon="w">◀ 서쪽</button><button class="chip-btn" data-spoon="e">동쪽 ▶</button></div></div>`;
+    if(act==='pour')panel=`<div class="card" style="display:flex;flex-direction:column;gap:8px"><b class="act-t">${L('강신 · 술 붓기','Gangsin · Pour the wine')}</b><p style="font-size:14px">${L('모사 그릇에 술을 세 번에 나눠 부으세요.','Pour the wine into the mosa bowl in three parts.')}</p><div class="pour">${[0,1,2].map(k=>`<span class="${k<pours?'on':''}"></span>`).join('')}</div><button class="big-btn alt" id="pourBtn">${L('쪼르륵','Pour')}</button></div>`;
+    if(act==='bow')panel=`<div class="card" style="display:flex;flex-direction:column;gap:8px"><b class="act-t">${R(seq[pos-1]).name} · ${L('절하기','Bowing')}</b><p style="font-size:14px">${L('몇 번 절할까요?','How many deep bows?')}</p><div class="btn-row"><button class="chip-btn" data-bow="1">${L('한 번','Once')}</button><button class="chip-btn" data-bow="2">${L('두 번','Twice')}</button><button class="chip-btn" data-bow="4">${L('네 번','Four times')}</button></div></div>`;
+    if(act==='spoon')panel=`<div class="card" style="display:flex;flex-direction:column;gap:8px"><b class="act-t">${L('삽시정저 · 숟가락 꽂기','Sapsi · The spoon')}</b><p style="font-size:14px">${L('숟가락의 오목한 면이 어느 쪽을 보게 꽂을까요?','Which way should the hollow of the spoon face?')}</p><div class="hint-row"><button class="chip-btn" data-spoon="w">${L('◀ 서쪽','◀ West')}</button><button class="chip-btn" data-spoon="e">${L('동쪽 ▶','East ▶')}</button></div></div>`;
     $('stage').innerHTML=`
-      <div class="card" style="display:flex;flex-direction:column;gap:4px"><b class="act-t">추석 당일 · 오전 8시</b><p style="font-size:14px">차례상이 차려졌어요. 차례 지내는 순서대로 카드를 누르세요.</p></div>
-      <ol class="rite">${seq.map((id,k)=>k<pos?`<li class="done"><b>${R(id).name}</b><span>${R(id).desc}</span></li>`:k===pos?`<li class="next"><b>?</b><span>다음 순서</span></li>`:`<li class="later"><b>&nbsp;</b></li>`).join('')}</ol>
+      <div class="card" style="display:flex;flex-direction:column;gap:4px"><b class="act-t">${L('추석 당일 · 오전 8시','Chuseok morning · 8 a.m.')}</b><p style="font-size:14px">${L('차례상이 차려졌어요. 차례 지내는 순서대로 카드를 누르세요.','The table is set. Tap the cards in the order the rite is performed.')}</p></div>
+      <ol class="rite">${seq.map((id,k)=>k<pos?`<li class="done"><b>${R(id).name}</b><span>${R(id).desc}</span></li>`:k===pos?`<li class="next"><b>?</b><span>${L('다음 순서','Next step')}</span></li>`:`<li class="later"><b>&nbsp;</b></li>`).join('')}</ol>
       ${panel||`<div class="card"><div class="rcards">${left.map(id=>`<button class="chip-btn rcard" data-r="${id}">${R(id).name}<small>${R(id).gloss}</small></button>`).join('')}</div></div>`}
       <div class="ticker" id="ticker3">${GRUMBLES3[tick%GRUMBLES3.length]}</div>`;
     document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>pick(b.dataset.r));
-    if($('pourBtn'))$('pourBtn').onclick=()=>{pours++;if(pours>=3){act=null;addScore(8);say('그래, 세 번에 나눠서.','happy');tip('강신: 술을 모사(띠 묶음을 꽂은 그릇)에 세 번 나눠 부어 땅에 계신 조상님을 모셔요.');next()}else render()};
+    if($('pourBtn'))$('pourBtn').onclick=()=>{pours++;if(pours>=3){act=null;addScore(8);say(L('그래, 세 번에 나눠서.','Yes, in three parts.'),'happy');tip(L('강신: 술을 모사(띠 묶음을 꽂은 그릇)에 세 번 나눠 부어 땅에 계신 조상님을 모셔요.','Gangsin: wine poured in three parts into the mosa (a bowl holding a bundle of grass) invites the ancestors up from the earth.'));next()}else render()};
     document.querySelectorAll('[data-bow]').forEach(b=>b.onclick=()=>{
       const n=+b.dataset.bow;
-      if(n===1){mistakes++;addScore(-8);slap('절을 한 번만 하는 법이 어딨니!',8);tip('차례에서는 두 번 절(재배)해요.',{key:'bow'});return}
+      if(n===1){mistakes++;addScore(-8);slap(L('절을 한 번만 하는 법이 어딨니!','Who bows only once?!'),8);tip(L('차례에서는 두 번 절(재배)해요.','At a charye you make two deep bows (jaebae).'),{key:'bow'});return}
       act=null;
-      if(n===4){addScore(4);say('요즘 누가 네 번 하니. 옛날 얘기다.');tip('차례에서는 두 번 절(재배)해요. 예전엔 남자는 두 번, 여자는 네 번 절했지만 요즘은 남녀 모두 두 번 절하는 집이 많아요.',{key:'bow'})}
-      else{addScore(8);say('그렇지, 두 번.','happy')}
+      if(n===4){addScore(4);say(L('요즘 누가 네 번 하니. 옛날 얘기다.',"Four bows? That's the old way."));tip(L('차례에서는 두 번 절(재배)해요. 예전엔 남자는 두 번, 여자는 네 번 절했지만 요즘은 남녀 모두 두 번 절하는 집이 많아요.','At a charye you make two deep bows. Men once bowed twice and women four times, but today most families have everyone bow twice.'),{key:'bow'})}
+      else{addScore(8);say(L('그렇지, 두 번.','Right, twice.'),'happy')}
       next();
     });
     document.querySelectorAll('[data-spoon]').forEach(b=>b.onclick=()=>{
-      if(b.dataset.spoon==='w'){mistakes++;addScore(-8);slap('숟가락이 왜 서쪽을 보니!',8);tip('숟가락은 오목한 면이 동쪽을 향하게 꽂아요.',{key:'spoon'});return}
-      act=null;addScore(8);say('옳지. 젓가락도 가지런히.','happy');tip('숟가락은 오목한 면이 동쪽을 향하게 꽂고, 젓가락은 시접 위에 가지런히 놓아요.',{key:'spoon'});next();
+      if(b.dataset.spoon==='w'){mistakes++;addScore(-8);slap(L('숟가락이 왜 서쪽을 보니!','Why is the spoon facing west?!'),8);tip(L('숟가락은 오목한 면이 동쪽을 향하게 꽂아요.','The hollow of the spoon faces east.'),{key:'spoon'});return}
+      act=null;addScore(8);say(L('옳지. 젓가락도 가지런히.','Good. Chopsticks neat, too.'),'happy');tip(L('숟가락은 오목한 면이 동쪽을 향하게 꽂고, 젓가락은 시접 위에 가지런히 놓아요.','The spoon goes in with its hollow facing east, and the chopsticks rest neatly on their dish.'),{key:'spoon'});next();
     });
   };
   const next=()=>{
@@ -987,32 +1088,32 @@ function runRite(){
   const pick=id=>{
     if(done||act)return;
     if(pos===0&&id==='chamsin'&&!swapped){swapped=true;seq[0]='chamsin';seq[1]='gangsin';
-      tip('지방을 모실 땐 강신을 먼저, 신주를 모실 땐 참신을 먼저 하는 게 원칙이지만 집안마다 달라요.')}
+      tip(L('지방을 모실 땐 강신을 먼저, 신주를 모실 땐 참신을 먼저 하는 게 원칙이지만 집안마다 달라요.','With a paper tablet (jibang), gangsin comes first. With a permanent wooden tablet, chamsin comes first. Families differ.'))}
     if(seq[pos]!==id){
       mistakes++;addScore(-8);
-      const r=R(id);slap(r.early||'순서가 틀렸다!',8);
+      const r=R(id);slap(r.early||L('순서가 틀렸다!','Wrong order!'),8);
       tip(`${R(seq[pos]).name}: ${R(seq[pos]).desc}`);return;
     }
     pos++;addScore(12);
     const r=R(id);
     if(r.act){act=r.act;pours=0;render();return}
-    say(['그래.','옳지.','됐다, 다음.'][Math.floor(Math.random()*3)],'happy');
-    if(id==='eumbok')tip('음복: 조상님이 드신 음식을 나눠 먹으며 복을 받는다는 뜻이에요.');
+    say(L(['그래.','옳지.','됐다, 다음.'],['Yes.','Good.','Right. Next.'])[Math.floor(Math.random()*3)],'happy');
+    if(id==='eumbok')tip(L('음복: 조상님이 드신 음식을 나눠 먹으며 복을 받는다는 뜻이에요.','Eumbok means sharing the food the ancestors have "eaten" and receiving their blessing.'));
     next();
   };
   const finish=()=>{
-    done=true;const bonus=mistakes?30:80;addScore(bonus);if(!mistakes)tip('차례 순서 완벽! 보너스 80점',{learn:false});
-    say('차례 잘 지냈다. 이제 밥 먹자. …친척들 말은 흘려들어라.','happy');
+    done=true;const bonus=mistakes?30:80;addScore(bonus);if(!mistakes)tip(L('차례 순서 완벽! 보너스 80점','Perfect order! +80 bonus'),{learn:false});
+    say(L('차례 잘 지냈다. 이제 밥 먹자. …친척들 말은 흘려들어라.',"Well done. Now we eat. …Let the relatives' talk go in one ear and out the other."),'happy');
     S.timers.push(setTimeout(()=>go('nag'),1800));
   };
   S.timers.push(setInterval(()=>{tick++;const t=$('ticker3');if(t)t.textContent=GRUMBLES3[tick%GRUMBLES3.length]},6000));
-  say('정신 차려라. 순서 틀리면 큰아버지가 한 말씀 하신다.');
+  say(L('정신 차려라. 순서 틀리면 큰아버지가 한 말씀 하신다.','Focus. Get the order wrong and your uncle will have something to say.'));
   render();
 }
 
 /* ---------- 4부: 잔소리 방어전 ---------- */
-const HUSBAND_OK=['남편: 아, 그건 저희가 알아서 할게요~ (처음으로 멋있다)','남편: 그 얘긴 그만하시죠, 큰어머니. (단호)'];
-const HUSBAND_NO=['남편: (휴대폰 보는 척) …어? 뭐라고?','남편: 그러게, 우리 언제 하지? (배신)'];
+const HUSBAND_OK=EN?["Husband: Ah, we'll handle that ourselves~ (cool, for once)","Husband: Let's drop that topic, Auntie. (firm)"]:['남편: 아, 그건 저희가 알아서 할게요~ (처음으로 멋있다)','남편: 그 얘긴 그만하시죠, 큰어머니. (단호)'];
+const HUSBAND_NO=EN?['Husband: (pretends to check his phone) …Huh? What?','Husband: Yeah, when ARE we doing that? (betrayal)']:['남편: (휴대폰 보는 척) …어? 뭐라고?','남편: 그러게, 우리 언제 하지? (배신)'];
 const NAGS=[
   {who:'큰어머니',q:'그래서, 애는 언제 가질 거니?',opts:[
     {t:'저희도 계획이 있어요~ (없음)',m:-6,p:0,r:'큰어머니: 서둘러라, 나이가 있는데.'},
@@ -1047,10 +1148,20 @@ const NAGS=[
     {t:'설엔 저희 친정 먼저 가려고요.',m:15,p:-15,r:'(거실에 정적이 흐른다. TV 소리만 들린다)'},
     {t:'(남편 옆구리를 찌른다)',husband:1}]},
 ];
+if(EN)NAGS.forEach((n,i)=>{const e=[
+  ['Eldest aunt','So, when are you two having a baby?',[["We have a plan~ (we don't)","Aunt: Hurry up, you're not getting any younger."],["Auntie, isn't the jeon good? I made it!",'Aunt: …Yes. The patties were a bit salty.'],["Honey, why don't you answer?"]]],
+  ['Uncle','So how much are you making these days?',[['Enough to get by.','Uncle: Enough is good~ But how much?'],['State your exact salary',"Uncle: That's it? Now our Minsu…"],["What have you been up to since retiring, Uncle?","Uncle: …(coughs) Let's have a drink."]]],
+  ['Cousin','Oh, did you put on a little weight?',[["It's the holidays~ Have some too.","Cousin: No thanks, I'm on a diet~"],['(Smile and pop a songpyeon in your mouth)','Cousin: See, eating again~'],['Did you find a job yet?','(Her mother glares at you in silence.)']]],
+  ['Eldest uncle',"When are you buying a home? Prices these days…",[["We've entered the housing lottery!",'Uncle: You think you will win that? The odds these days…'],['How much has your place gone up, Uncle?',"(Uncle's real-estate lecture enters its 30th minute.)"],['Honey, tell them our plans.']]],
+  ["Husband's aunt",'My daughter-in-law shows up at 4 a.m. on holidays, you know~',[['How impressive~','Aunt: So learn something from her.'],['I got here at 3:30, actually?',"(Mother-in-law's shoulders lift a little.)"],['(Silently get up to do the dishes)','Aunt: Oh, what a good girl~']]],
+  ['Nephew','Auntie! Holiday money, please!',[['Give ₩10,000 (about $7)','Nephew: …Ten thousand? (fails to hide it)'],['Give ₩50,000 (about $35)','Nephew: Best auntie ever! (three more nephews line up)'],["No money at Chuseok~ Ask me at New Year's",'Nephew: Waaah! (his mom sighs)']]],
+  ['Eldest aunt','Still working? A woman who works too much…',[["Yes, I'll be careful.","Aunt: Good. A woman's home comes first."],["Everyone's a two-income couple these days~",'Aunt: Kids these days…'],['Honey, say something.']]],
+  ['Mother-in-law',"Come early for New Year's too.",[['Yes, Mother!','Mother-in-law: Good. 5 a.m.'],["We're going to my parents' first this New Year's.",'(Dead silence in the living room. Only the TV.)'],['(Elbow your husband)']]],
+][i];n.who=e[0];n.q=e[1];n.opts.forEach((o,k)=>{o.t=e[2][k][0];if(e[2][k][1])o.r=e[2][k][1]})});
 function nag(){
-  $('stageChip').textContent='4부 잔소리';
+  $('stageChip').textContent=L('4부 잔소리','Part 4 Relatives');
   let i=0,left=10,locked=false;
-  const bar=()=>{$('sub').innerHTML=`<span>멘탈 ${Math.max(0,S.mental)}%</span><span>질문 ${Math.min(i+1,NAGS.length)}/${NAGS.length}</span>`};
+  const bar=()=>{$('sub').innerHTML=`<span>${L('멘탈','Sanity')} ${Math.max(0,S.mental)}%</span><span>${L('질문','Question')} ${Math.min(i+1,NAGS.length)}/${NAGS.length}</span>`};
   const apply=(o)=>{
     if(locked)return;locked=true;
     let m=o.m,p=o.p,r=o.r;
@@ -1058,9 +1169,9 @@ function nag(){
     S.mental=Math.max(0,Math.min(100,S.mental+m));
     if(p){S.patience=Math.max(0,Math.min(100,S.patience+p));hud()}
     addScore(m>0?m:0);
-    $('reply').innerHTML=`<p class="reply ${m>=0?'good':'bad'}">${r}</p><p class="muted">멘탈 ${m>=0?'+':''}${m}${p?` · 어머님 인내심 ${p>0?'+':''}${p}`:''}</p>`;
+    $('reply').innerHTML=`<p class="reply ${m>=0?'good':'bad'}">${r}</p><p class="muted">${L('멘탈','Sanity')} ${m>=0?'+':''}${m}${p?` · ${L('어머님 인내심',"Mother-in-law's patience")} ${p>0?'+':''}${p}`:''}</p>`;
     document.querySelectorAll('[data-o]').forEach(b=>b.disabled=true);
-    if(p<-5)say('…너는 참.','angry');else if(p>5)say('그래, 그래야지.','happy');
+    if(p<-5)say(L('…너는 참.','…Honestly, you.'),'angry');else if(p>5)say(L('그래, 그래야지.',"Yes, that's the spirit."),'happy');
     bar();
     S.timers.push(setTimeout(()=>{
       if(S.patience<=0)return go('over');
@@ -1069,58 +1180,58 @@ function nag(){
   };
   const endNag=broken=>{
     S.nagDone=true;S.mentalBroken=broken;addScore(Math.round(S.mental*1.5));
-    if(broken)slap('얘가 왜 이렇게 기운이 없어!',0);
+    if(broken)slap(L('얘가 왜 이렇게 기운이 없어!','Why do you look so drained?!'),0);
     S.timers.push(setTimeout(()=>go('result'),broken?1500:300));
   };
   const ask=()=>{
     const n=NAGS[i];locked=false;left=10;bar();
     $('stage').innerHTML=`
-      <div class="card" style="display:flex;flex-direction:column;gap:4px"><b class="act-t">추석 당일 · 점심 밥상</b><p style="font-size:14px">친척들의 질문이 쏟아집니다. 10초 안에 대답하지 않으면 어색한 침묵이 흘러요.</p></div>
+      <div class="card" style="display:flex;flex-direction:column;gap:4px"><b class="act-t">${L('추석 당일 · 점심 밥상','Chuseok · Family lunch')}</b><p style="font-size:14px">${L('친척들의 질문이 쏟아집니다. 10초 안에 대답하지 않으면 어색한 침묵이 흘러요.',"The relatives' questions pour in. Answer within 10 seconds, or an awkward silence falls.")}</p></div>
       <div class="card nagq"><span class="who">${n.who}</span><p class="q">${n.q}</p><div class="bar"><i id="tbar" style="width:100%"></i></div></div>
       <div class="nag-opts">${n.opts.map((o,k)=>`<button class="chip-btn" data-o="${k}">${o.t}</button>`).join('')}</div>
       <div id="reply"></div>`;
     document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>apply(n.opts[+b.dataset.o]));
   };
   S.timers.push(setInterval(()=>{if(locked)return;left-=.1;const t=$('tbar');if(t)t.style.width=Math.max(0,left*10)+'%';
-    if(left<=0)apply({m:-8,p:0,r:'…(어색한 침묵이 흐른다. 누군가 TV 볼륨을 올린다)'})},100));
-  say('밥 먹자. 대답 잘해라, 다 듣고 있다.');
+    if(left<=0)apply({m:-8,p:0,r:L('…(어색한 침묵이 흐른다. 누군가 TV 볼륨을 올린다)','…(An awkward silence. Someone turns up the TV.)')})},100));
+  say(L('밥 먹자. 대답 잘해라, 다 듣고 있다.',"Let's eat. Answer nicely, everyone's listening."));
   S.mental=S.mental??100;
   ask();
 }
 
 /* ---------- endings ---------- */
-function learned(){const L=S.tips.filter(t=>t.stage<=S.reached);return L.length?`<ol class="learn">${L.map(t=>`<li>${t.text}</li>`).join('')}</ol>`:'<p class="muted">배운 게 없네요. 실수를 안 했거나, 아무것도 안 했거나.</p>'}
+function learned(){const got=S.tips.filter(t=>t.stage<=S.reached);return got.length?`<ol class="learn">${got.map(t=>`<li>${t.text}</li>`).join('')}</ol>`:`<p class="muted">${L('배운 게 없네요. 실수를 안 했거나, 아무것도 안 했거나.','Nothing learned. Either no mistakes, or no effort.')}</p>`}
 function result(){
-  const ride=!S.nagDone?'':S.mentalBroken?'멘탈이 무너졌다. 귀경길 차 안에서 조용히 울었다.':S.mental>=60?'멘탈 무사! 귀경길 휴게소에서 호두과자까지 먹었다.':S.mental>=30?'귀경길 내내 둘 다 말이 없었다.':'귀경길, 남편이 휴게소마다 커피를 사 왔다.';
+  const ride=!S.nagDone?'':S.mentalBroken?L('멘탈이 무너졌다. 귀경길 차 안에서 조용히 울었다.','Your sanity snapped. You cried quietly in the car on the drive home.'):S.mental>=60?L('멘탈 무사! 귀경길 휴게소에서 호두과자까지 먹었다.','Sanity intact! You even got walnut cakes at a rest stop on the drive home.'):S.mental>=30?L('귀경길 내내 둘 다 말이 없었다.','Neither of you said a word the whole drive home.'):L('귀경길, 남편이 휴게소마다 커피를 사 왔다.','On the drive home, your husband bought you coffee at every rest stop.');
   const G=gradeInfo(),pct=Math.round(G.pct*100);
-  const g=G.pct>=GRADE.jongbu?['종부 인정','어머님이 처음으로 웃으셨다.','happy']:G.pct>=GRADE.pass?['합격','내년 설에도 부르신대요.','normal']:['재수강','…내년엔 전은 사다 쓰자.','angry'];
+  const g=G.pct>=GRADE.jongbu?[L('종부 인정','Jongbu approved'),L('어머님이 처음으로 웃으셨다.','Mother-in-law smiled for the first time.'),'happy']:G.pct>=GRADE.pass?[L('합격','Passed'),L('내년 설에도 부르신대요.',"You're invited back for New Year's."),'normal']:[L('재수강','Try again next year'),L('…내년엔 전은 사다 쓰자.',"…Next year, let's just buy the jeon."),'angry'];
   const weakest=G.rows.length>1?G.rows.reduce((a,r)=>r.got/r.max<a.got/a.max?r:a):null;
   const board=`<div class="scoreboard">${G.rows.map(r=>{const p=Math.round(r.got/r.max*100);return`<div class="srow2 ${weakest&&r.k===weakest.k&&p<GRADE.pass*100?'weak':''}"><span class="sn">${r.name}</span><span class="sbar"><i style="width:${p}%"></i></span><span class="sv">${r.got}/${r.max}</span></div>`}).join('')}
-    <div class="srow2 total"><span class="sn">합계</span><span class="sbar"><i style="width:${pct}%"></i><em style="left:${GRADE.pass*100}%"></em><em style="left:${GRADE.jongbu*100}%"></em></span><span class="sv">${pct}%</span></div>
-    <p class="muted">플레이한 스테이지 만점 대비 · 합격 ${GRADE.pass*100}% 이상 · 종부 인정 ${GRADE.jongbu*100}% 이상${weakest&&Math.round(weakest.got/weakest.max*100)<GRADE.pass*100?` · 점수를 가장 많이 잃은 곳: <b>${weakest.name}</b>`:''}</p></div>`;
+    <div class="srow2 total"><span class="sn">${L('합계','Total')}</span><span class="sbar"><i style="width:${pct}%"></i><em style="left:${GRADE.pass*100}%"></em><em style="left:${GRADE.jongbu*100}%"></em></span><span class="sv">${pct}%</span></div>
+    <p class="muted">${EN?`Share of the max score for the stages you played · Pass ${GRADE.pass*100}%+ · Jongbu ${GRADE.jongbu*100}%+`:`플레이한 스테이지 만점 대비 · 합격 ${GRADE.pass*100}% 이상 · 종부 인정 ${GRADE.jongbu*100}% 이상`}${weakest&&Math.round(weakest.got/weakest.max*100)<GRADE.pass*100?` · ${L('점수를 가장 많이 잃은 곳','Most points lost in')}: <b>${weakest.name}</b>`:''}</p></div>`;
   $('stage').innerHTML=`
     <div class="card" style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
-      <p class="muted">추석 당일 저녁 · 귀경길</p>
+      <p class="muted">${L('추석 당일 저녁 · 귀경길','Chuseok evening · The drive home')}</p>
       <div class="grade">${g[0]}</div>
       <p>${g[1]}</p>${ride?`<p>${ride}</p>`:''}
       ${board}
-      <div class="list"><span>총점 ${S.score}점</span>${S.nagDone?`<span>멘탈 ${S.mental}%</span>`:''}<span>어머님 인내심 ${S.patience}%</span><span>찰싹 ${Math.round((100-S.patience)/12)}회쯤</span>${S.mode?`<span>${S.mode} 모드 · ${REGIONS[S.house.region].name} · ${FRUITS[S.house.fruit].name}</span>`:''}${S.unlockMsg?`<span class="got">${S.unlockMsg}</span>`:''}</div>
+      <div class="list"><span>${L('총점','Total')} ${pts(S.score)}</span>${S.nagDone?`<span>${L('멘탈','Sanity')} ${S.mental}%</span>`:''}<span>${L('어머님 인내심',"Mother-in-law's patience")} ${S.patience}%</span><span>${EN?`About ${Math.round((100-S.patience)/12)} slaps`:`찰싹 ${Math.round((100-S.patience)/12)}회쯤`}</span>${S.mode?`<span>${S.mode}${L(' 모드','')} · ${REGIONS[S.house.region].name} · ${FRUITS[S.house.fruit].name}</span>`:''}${S.unlockMsg?`<span class="got">${S.unlockMsg}</span>`:''}</div>
     </div>
-    <div class="card" style="display:flex;flex-direction:column;gap:8px"><h2>오늘 배운 것</h2>${learned()}</div>
-    <div class="card twist" style="display:flex;flex-direction:column;gap:6px"><h2>그런데 말입니다</h2><p>성균관은 2022년 추석 차례상 표준안에서 홍동백서, 조율이시 같은 배치 규칙이 옛 예법서에는 없는 말이라고 밝혔어요. 전도 굳이 부치지 않아도 되고, 음식은 송편·나물·구이·김치·과일·술 정도면 충분하대요.</p><p class="muted">오늘 맞은 찰싹은… 집안 법도였던 걸로.</p></div>
-    <button class="big-btn" id="again">처음부터 다시</button>`;
-  say(g[2]==='happy'?'애썼다. 설에도 이렇게만 해라.':g[2]==='angry'?'내년엔 좀 일찍 와라.':'됐다, 들어가 쉬어라. 설거지는 이따 하고.',g[2]);
+    <div class="card" style="display:flex;flex-direction:column;gap:8px"><h2>${L('오늘 배운 것',"Today's lessons")}</h2>${learned()}</div>
+    <div class="card twist" style="display:flex;flex-direction:column;gap:6px">${EN?`<h2>Plot twist</h2><p>In its 2022 Chuseok table guidelines, Sungkyunkwan, Korea's Confucian authority, said rules like hongdong-baekseo and jo-yul-i-si don't appear in the classic ritual texts. You don't even need to fry jeon: songpyeon, namul, something grilled, kimchi, fruit and wine are plenty.</p><p class="muted">So today's slaps were… just family tradition.</p>`:`<h2>그런데 말입니다</h2><p>성균관은 2022년 추석 차례상 표준안에서 홍동백서, 조율이시 같은 배치 규칙이 옛 예법서에는 없는 말이라고 밝혔어요. 전도 굳이 부치지 않아도 되고, 음식은 송편·나물·구이·김치·과일·술 정도면 충분하대요.</p><p class="muted">오늘 맞은 찰싹은… 집안 법도였던 걸로.</p>`}</div>
+    <button class="big-btn" id="again">${L('처음부터 다시','Play again')}</button>`;
+  say(g[2]==='happy'?L('애썼다. 설에도 이렇게만 해라.',"Good work. Do the same at New Year's."):g[2]==='angry'?L('내년엔 좀 일찍 와라.','Come earlier next year.'):L('됐다, 들어가 쉬어라. 설거지는 이따 하고.','Go rest. The dishes can wait.'),g[2]);
   $('again').onclick=()=>go('intro');
 }
 function over(){
   $('stage').innerHTML=`
     <div class="card" style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
-      <div class="grade">부엌 퇴출</div>
-      <p>어머님 인내심이 바닥났습니다. 남은 음식은 어머님이 직접 하신대요.</p>
+      <div class="grade">${L('부엌 퇴출','Kicked out of the kitchen')}</div>
+      <p>${L('어머님 인내심이 바닥났습니다. 남은 음식은 어머님이 직접 하신대요.',"Mother-in-law's patience ran out. She'll finish the cooking herself.")}</p>
     </div>
-    <div class="card" style="display:flex;flex-direction:column;gap:8px"><h2>그래도 배운 것</h2>${learned()}</div>
-    <button class="big-btn" id="again">다시 도전하기</button>`;
-  say('됐다, 비켜라. 내가 한다.','angry');
+    <div class="card" style="display:flex;flex-direction:column;gap:8px"><h2>${L('그래도 배운 것','Lessons anyway')}</h2>${learned()}</div>
+    <button class="big-btn" id="again">${L('다시 도전하기','Try again')}</button>`;
+  say(L('됐다, 비켜라. 내가 한다.',"Enough. Move. I'll do it."),'angry');
   $('again').onclick=()=>go('intro');
 }
 
